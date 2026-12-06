@@ -1,0 +1,131 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/jetbrains-mono";
+
+/* ------------------------------------------------------------------ tokens
+   Ink: blue-black surfaces stepped by elevation.
+   Signal (cyan): attack paths, focus, primary actions.
+   Ok / Warn / Crit: system state only, never decoration. */
+@theme {
+  --color-ink-0: #05080c;
+  --color-ink-1: #0a0f15;
+  --color-ink-2: #0f151d;
+  --color-ink-3: #151d27;
+  --color-ink-4: #1c2633;
+  --color-line: #233142;
+  --color-line-soft: #18222e;
+  --color-fg: #e6edf5;
+  --color-fg-2: #a7b4c4;
+  --color-fg-3: #6b7a8d;
+  --color-signal: #34d3f5;
+  --color-signal-dim: #1b6f85;
+  --color-link: #6c95ff;
+  --color-ok: #3ddc97;
+  --color-warn: #f2b544;
+  --color-crit: #ff5b61;
+  --color-violet: #a78bfa;
+
+  --font-sans: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", monospace;
+
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-ink-1);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Expanded width for display type: tactical, engineered, legible at size. */
+.display {
+  font-stretch: 118%;
+  letter-spacing: -0.01em;
+  font-weight: 650;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  letter-spacing: -0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: rgb(52 211 245 / 0.3);
+}
+
+/* Thin, quiet scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink-4) transparent;
+}
+
+.panel {
+  background: var(--color-ink-2);
+  border: 1px solid var(--color-line-soft);
+  border-radius: 10px;
+}
+
+.hairline {
+  border-color: var(--color-line-soft);
+}
+
+/* Subtle grid behind the topology canvas */
+.canvas-grid {
+  background-color: var(--color-ink-0);
+  background-image:
+    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.045) 1px, transparent 0);
+  background-size: 22px 22px;
+}
+
+@keyframes dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.path-flow {
+  stroke-dasharray: 8 6;
+  animation: dash 0.9s linear infinite;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+.pulse-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulse-ring 1.8s var(--ease-snappy) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .path-flow, .pulse-ring { animation: none; }
+  * { transition-duration: 0ms !important; }
+}
+
+input[type="range"] {
+  accent-color: var(--color-signal);
+}
+
+@media print {
+  body { background: white; color: black; }
+  .no-print { display: none !important; }
+  .print-area { color: black; }
+  .print-area * { color: black !important; border-color: #ccc !important; background: transparent !important; }
+}

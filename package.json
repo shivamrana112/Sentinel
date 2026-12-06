@@ -1,0 +1,16 @@
+{
+  "name": "sentinel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sentinel: attack-path investigation engine (C++ DSA core, Node bridge, React UI)",
+  "scripts": {
+    "build:engine": "python engine/build.py",
+    "build:web": "npm --prefix web run build",
+    "build": "npm run build:engine && npm run build:web",
+    "start": "node server/index.mjs",
+    "dev:web": "npm --prefix web run dev",
+    "test:engine": "python engine/build.py --test",
+    "test:api": "node server/smoke-test.mjs",
+    "test": "npm run test:engine && npm run test:api"
+  }
+}

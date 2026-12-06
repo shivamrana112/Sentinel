@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+
+# Python / local toolchain
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Build output
+engine/build/
+build/
+web/dist/
+*.tsbuildinfo
+*.o
+*.obj
+*.a
+*.lib
+*.exe
+*.pdb
+*.ilk
+*.out
+
+# Zig / CMake caches
+.zig-cache/
+zig-cache/
+zig-out/
+CMakeCache.txt
+CMakeFiles/
+cmake-build-*/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor / OS / local tooling
+.vscode/
+.idea/
+.claude/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+npm-debug.log*
