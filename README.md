@@ -73,23 +73,23 @@ Captured from the running application (Scenario A loaded).
 
 ```mermaid
 flowchart LR
-    subgraph Browser["🖥️ Web UI (web/)"]
-        UI["React 19 + TypeScript<br/>Vite · Tailwind CSS v4<br/>custom SVG network canvas"]
+    subgraph WEB["Web UI - web/"]
+        UI["React 19 + TypeScript<br/>Vite, Tailwind CSS v4<br/>custom SVG network canvas"]
     end
-    subgraph Bridge["🔌 Node bridge (server/)"]
-        HTTP["HTTP server :8787<br/>command allow-list<br/>static files · crash restart<br/>zero npm dependencies"]
+    subgraph BRIDGE["Node bridge - server/"]
+        HTTP["HTTP server on port 8787<br/>command allow-list<br/>static files, crash restart<br/>zero npm dependencies"]
     end
-    subgraph Engine["⚙️ C++17 engine (engine/)"]
-        CORE["Engine state + dispatcher<br/>~40 commands"]
-        DSA["Custom DSA library<br/>graph · heap · hash · AVL · trie · lists"]
-        DATA["Seeded dataset<br/>scenarios A / B / C"]
+    subgraph ENG["C++17 engine - engine/"]
+        CORE["Engine state and dispatcher<br/>about 40 commands"]
+        DSA["Custom DSA library<br/>graph, heap, hash, AVL, trie, lists"]
+        DATA["Seeded dataset<br/>scenarios A, B, C"]
         CORE --> DSA
         CORE --> DATA
     end
-    UI -- "POST /api/&lt;command&gt;<br/>JSON" --> HTTP
-    HTTP -- "one JSON line<br/>stdin" --> CORE
-    CORE -- "one JSON line<br/>stdout" --> HTTP
-    HTTP -- "JSON + timing" --> UI
+    UI -->|"POST /api/command (JSON)"| HTTP
+    HTTP -->|"one JSON line on stdin"| CORE
+    CORE -->|"one JSON line on stdout"| HTTP
+    HTTP -->|"JSON result and timing"| UI
 ```
 
 - **C++ owns all state.** The UI never computes a finding; it renders engine answers.
@@ -100,13 +100,13 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A["1 · Hash lookup<br/>resolve ID / IP / hostname"] --> B["2 · BFS<br/>blast radius & hop layers"]
-    B --> C["3 · DFS<br/>trust cycles & path census"]
-    C --> D["4 · Dijkstra<br/>most probable paths"]
-    D --> E["5 · Min-heap<br/>investigation queue"]
-    E --> F["6 · Floyd heapify<br/>vulnerability queue"]
-    F --> G["7 · AVL re-key<br/>risk index"]
-    G --> H["8 · Narrative<br/>& recommendations"]
+    A["1. Hash lookup<br/>resolve ID, IP, hostname"] --> B["2. BFS<br/>blast radius, hop layers"]
+    B --> C["3. DFS<br/>trust cycles, path census"]
+    C --> D["4. Dijkstra<br/>most probable paths"]
+    D --> E["5. Min-heap<br/>investigation queue"]
+    E --> F["6. Floyd heapify<br/>vulnerability queue"]
+    F --> G["7. AVL re-key<br/>risk index"]
+    G --> H["8. Narrative<br/>and recommendations"]
 ```
 
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · API reference: [docs/API.md](docs/API.md)
