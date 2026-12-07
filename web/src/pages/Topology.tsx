@@ -89,10 +89,16 @@ export function TopologyPage() {
   const dimming = !!trace || (view === 'blast' && !!blast.data?.active);
 
   return (
-    <div className="h-[calc(100vh-56px)] flex min-h-[560px]">
+    <div className="h-[calc(100vh-100px)] flex min-h-[560px]">
       <div className="flex-1 min-w-0 flex flex-col">
+        <div className="px-5 lg:px-8 pt-5 pb-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h1 className="display text-[28px] leading-none">Network topology</h1>
+          <p className="text-[13.5px] text-fg-3">
+            {topology.devices.length} devices, {topology.connections.length} directed connections across {topology.segments.length} segments
+          </p>
+        </div>
         {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b hairline bg-ink-1">
+        <div className="flex flex-wrap items-center gap-2 px-5 lg:px-8 pb-3">
           <Select value={segment} onChange={setSegment} className="w-[150px] h-8">
             <option value="all">All segments</option>
             {topology.segments.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
@@ -104,7 +110,7 @@ export function TopologyPage() {
           <Segmented size="sm" value={view} onChange={(v) => { setView(v); setTrace(null); }}
             options={[{ value: 'blast', label: 'Blast radius' }, { value: 'plain', label: 'Plain' }]} />
           <label className="flex items-center gap-1.5 text-xs text-fg-2 ml-1">
-            <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} className="accent-[#34d3f5]" />
+            <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} />
             Protocol labels
           </label>
           <div className="flex-1" />
@@ -113,7 +119,7 @@ export function TopologyPage() {
         </div>
 
         {/* Traversal bar */}
-        <div className="flex flex-wrap items-center gap-3 px-4 py-2 border-b hairline bg-ink-1/60 text-[12.5px]">
+        <div className="flex flex-wrap items-center gap-3 mx-5 lg:mx-8 px-3 py-2 rounded-[10px] border hairline bg-surface text-[12.5px]">
           <span className="text-fg-2">Animate</span>
           <Segmented size="sm" value={algo} onChange={(a) => { setAlgo(a); if (trace) startTraversal(a); }}
             options={[{ value: 'bfs', label: 'BFS' }, { value: 'dfs', label: 'DFS' }, { value: 'dijkstra', label: 'Dijkstra' }]} />
@@ -139,7 +145,7 @@ export function TopologyPage() {
           )}
         </div>
 
-        <div className="relative flex-1 min-h-0">
+        <div className="relative flex-1 min-h-0 mx-5 lg:mx-8 mt-3 mb-5 rounded-[14px] overflow-hidden">
           <NetworkCanvas
             topology={topology}
             selected={selected}
@@ -153,9 +159,9 @@ export function TopologyPage() {
             className="absolute inset-0"
           />
           {trace && current && (
-            <div className="absolute top-3 left-3 rounded-lg bg-ink-2/95 border border-line p-3 w-[290px] text-[12.5px] space-y-1.5">
+            <div className="absolute top-3 left-3 rounded-[12px] bg-raised/95 border border-hairline shadow-[var(--shadow-pop)] p-3.5 w-[300px] text-[12.5px] text-fg space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-fg">{trace.algorithm.toUpperCase()} from {trace.source}</span>
+                <span className="font-semibold text-headline">{trace.algorithm.toUpperCase()} from {trace.source}</span>
                 <Tag tone="signal">{trace.complexity}</Tag>
               </div>
               <div className="text-fg-2">Frontier held in a {trace.structure}.</div>
@@ -174,20 +180,20 @@ export function TopologyPage() {
             </div>
           )}
           {highlightPath && !trace && (
-            <div className="absolute top-3 left-3 rounded-lg bg-ink-2/95 border border-signal/40 px-3 py-2 text-[12.5px] flex items-center gap-3">
-              <span className="text-signal">Highlighted path</span>
+            <div className="absolute top-3 left-3 right-14 w-fit rounded-[12px] bg-raised/95 border border-danger/25 shadow-[var(--shadow-pop)] px-3 py-2 text-[12.5px] flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="flex items-center gap-1.5 text-crit font-medium"><span aria-hidden className="w-4 h-[3px] rounded-full bg-danger" />Attack path</span>
               <span className="mono text-fg-2">{highlightPath.join(' → ')}</span>
               <button aria-label="Clear highlighted path" onClick={() => setHighlightPath(null)} className="text-fg-3 hover:text-fg"><X className="size-3.5" /></button>
             </div>
           )}
-          <div className="absolute left-3 right-28 bottom-3 rounded-md bg-ink-1/85 px-3 py-2 pointer-events-none">
-            <CanvasLegend />
+          <div className="absolute left-3 bottom-3 max-w-[calc(100%-1.5rem)] rounded-[10px] bg-canvas/90 border border-white/10 backdrop-blur-sm px-3 py-2 pointer-events-none">
+            <CanvasLegend onDark />
           </div>
         </div>
       </div>
 
       {selected && (
-        <aside className="w-[380px] shrink-0 border-l hairline bg-ink-2 min-h-0 hidden md:flex flex-col">
+        <aside className="w-[390px] shrink-0 border-l hairline bg-raised min-h-0 hidden md:flex flex-col">
           <DeviceDrawer id={selected} onClose={() => select(null)} />
         </aside>
       )}
@@ -219,11 +225,11 @@ function Dialog({ title, children, onClose }: { title: string; children: React.R
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 grid place-items-center p-4" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="panel w-full max-w-[520px] p-5" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="display text-[18px]">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="text-fg-3 hover:text-fg"><X className="size-4" /></button>
+    <div className="fixed inset-0 z-50 bg-headline/35 backdrop-blur-[2px] grid place-items-center p-4" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-[540px] p-6 rounded-[14px] bg-raised border border-hairline shadow-[var(--shadow-pop)]" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="display text-[24px]">{title}</h2>
+          <button onClick={onClose} aria-label="Close dialog" className="text-fg-3 hover:text-fg"><X className="size-4" /></button>
         </div>
         {children}
       </div>

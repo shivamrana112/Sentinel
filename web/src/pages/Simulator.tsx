@@ -3,7 +3,7 @@ import { RotateCcw, Undo2, Wand2 } from 'lucide-react';
 import { useSentinel, navigate } from '../store';
 import { useEngine } from '../lib/useEngine';
 import type { Blast, ChokePoints, Metrics, SimulatorState } from '../types';
-import { Button, Empty, Field, Panel, Select, Spinner, Tag } from '../components/ui';
+import { Button, Empty, Field, PageHeader, Panel, Select, Spinner, Tag } from '../components/ui';
 import { NetworkCanvas, type NodeOverlay } from '../components/NetworkCanvas';
 import { clsx, pct } from '../lib/format';
 
@@ -28,19 +28,19 @@ function Delta({ label, before, after, lowerIsBetter = true, format = (v: number
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-[12.5px] text-fg-2">{label}</span>
-        <span className={clsx('text-[12px]', diff === 0 ? 'text-fg-3' : good ? 'text-ok' : 'text-crit')}>
+        <span className={clsx('text-[12px]', diff !== 0 && 'mono', diff === 0 ? 'text-fg-3' : good ? 'text-ok' : 'text-crit')}>
           {diff === 0 ? 'no change' : `${diff > 0 ? '+' : ''}${format(diff)}`}
         </span>
       </div>
       <div className="flex items-center gap-2 text-[11px] text-fg-3">
         <span className="w-14">Baseline</span>
-        <div className="flex-1 h-2 rounded-full bg-ink-4 overflow-hidden"><div className="h-full bg-fg-3/60" style={{ width: `${(before / max) * 100}%` }} /></div>
-        <span className="w-12 text-right text-fg-2">{format(before)}</span>
+        <div className="flex-1 h-1.5 rounded-full bg-hairline overflow-hidden"><div className="h-full rounded-full bg-subtle/70" style={{ width: `${(before / max) * 100}%` }} /></div>
+        <span className="w-12 text-right mono text-fg-2">{format(before)}</span>
       </div>
       <div className="flex items-center gap-2 text-[11px] text-fg-3">
         <span className="w-14">Now</span>
-        <div className="flex-1 h-2 rounded-full bg-ink-4 overflow-hidden"><div className={clsx('h-full transition-[width] duration-500', good || diff === 0 ? 'bg-signal' : 'bg-crit')} style={{ width: `${(after / max) * 100}%` }} /></div>
-        <span className="w-12 text-right text-fg">{format(after)}</span>
+        <div className="flex-1 h-1.5 rounded-full bg-hairline overflow-hidden"><div className={clsx('h-full rounded-full transition-[width] duration-500 ease-out', good || diff === 0 ? 'bg-teal' : 'bg-danger')} style={{ width: `${(after / max) * 100}%` }} /></div>
+        <span className="w-12 text-right mono text-headline">{format(after)}</span>
       </div>
     </div>
   );
@@ -88,20 +88,34 @@ export function SimulatorPage() {
   const catalogue = ['CVE-2021-44228', 'CVE-2020-1472', 'CVE-2024-3400', 'CVE-2019-0708', 'CVE-2019-19781', 'CVE-2018-13379', 'CVE-2021-26855', 'CVE-2023-34362', 'CVE-2022-26134', 'CVE-2022-22965', 'CVE-2017-0144', 'CVE-2021-34527', 'CVE-2024-6387', 'CVE-2023-4966', 'SNT-CFG-001', 'SNT-CFG-002', 'SNT-CFG-003', 'SNT-CFG-004', 'SNT-CFG-005', 'SNT-CFG-006'];
   const outgoing = topology.connections.filter((c) => c.from === (form.from || devices[0].id) && c.enabled);
 
+  // Headline from the engine's baseline and current metrics only.
+  const cmp = s && s.baseline && hasCompromise ? { b: s.baseline, c: s.current } : null;
+  const title = !cmp
+    ? 'Test a fix before you make it.'
+    : cmp.c.exposureIndex < cmp.b.exposureIndex
+      ? `Exposure index ${cmp.b.exposureIndex.toFixed(1)} → ${cmp.c.exposureIndex.toFixed(1)}.`
+      : cmp.c.exposureIndex > cmp.b.exposureIndex
+        ? `Exposure index rose from ${cmp.b.exposureIndex.toFixed(1)} to ${cmp.c.exposureIndex.toFixed(1)}.`
+        : `Exposure index holds at ${cmp.c.exposureIndex.toFixed(1)}.`;
+  const metric = cmp
+    ? `Simple paths to crown jewels ${cmp.b.pathsToCrownJewels} → ${cmp.c.pathsToCrownJewels}; reachable devices ${cmp.b.reachable} → ${cmp.c.reachable}.`
+    : undefined;
+
   return (
-    <div className="p-5 lg:p-7 space-y-5 max-w-[1500px]">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="display text-[28px]">What-if simulator</h1>
-          <p className="text-fg-2 mt-1 max-w-[78ch]">
-            Change the model and watch the graph algorithms respond. Every intervention is pushed onto an undo stack, and each metric below is recomputed by BFS, DFS path enumeration and Dijkstra after the change.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button onClick={() => run('setBaseline', {}, { mutates: true, success: 'Baseline captured from the current network' })}>Set current as baseline</Button>
-          <Button disabled={!s?.interventions.length} onClick={() => run('undo', {}, { mutates: true, success: 'Last intervention undone' })}><Undo2 className="size-4" />Undo</Button>
-        </div>
-      </div>
+    <div className="px-5 py-8 lg:px-10 lg:py-10 space-y-8 max-w-[1440px]">
+      <PageHeader
+        context="What-if simulator"
+        title={title}
+        metric={metric}
+        actions={
+          <>
+            <Button onClick={() => run('setBaseline', {}, { mutates: true, success: 'Baseline captured from the current network' })}>Set current as baseline</Button>
+            <Button disabled={!s?.interventions.length} onClick={() => run('undo', {}, { mutates: true, success: 'Last intervention undone' })}><Undo2 className="size-4" />Undo</Button>
+          </>
+        }
+      >
+        Change the model and watch the graph algorithms respond. Every intervention is pushed onto an undo stack, and each metric below is recomputed by BFS, DFS path enumeration and Dijkstra after the change.
+      </PageHeader>
 
       {!hasCompromise && s && (
         <Panel>
@@ -111,8 +125,8 @@ export function SimulatorPage() {
         </Panel>
       )}
 
-      <div className="grid xl:grid-cols-[360px_minmax(0,1fr)] gap-5">
-        <div className="space-y-5">
+      <div className="grid xl:grid-cols-[360px_minmax(0,1fr)] gap-6">
+        <div className="space-y-6">
           <Panel title="Apply an intervention">
             <div className="space-y-3">
               <Field label="Intervention">
@@ -164,8 +178,8 @@ export function SimulatorPage() {
             ) : (
               <ol className="space-y-1.5">
                 {s.interventions.map((iv, i) => (
-                  <li key={i} className={clsx('rounded-md border px-2.5 py-2 text-[12.5px]', i === 0 ? 'border-signal/40 bg-signal/5' : 'border-line-soft')}>
-                    {i === 0 && <span className="text-[10.5px] text-signal block">Top of stack</span>}
+                  <li key={i} className={clsx('rounded-[8px] border px-3 py-2 text-[12.5px]', i === 0 ? 'border-teal/40 bg-raised' : 'border-hairline')}>
+                    {i === 0 && <span className="text-[11px] text-ok font-medium block">Top of stack</span>}
                     {iv.label}
                   </li>
                 ))}
@@ -174,7 +188,7 @@ export function SimulatorPage() {
           </Panel>
         </div>
 
-        <div className="space-y-5 min-w-0">
+        <div className="space-y-6 min-w-0">
           {s && s.baseline && hasCompromise && (
             <Panel title="Exposure compared with the baseline" aside={<span className="flex items-center gap-1"><RotateCcw className="size-3.5" />recomputed after every change</span>}>
               <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-x-8 gap-y-5">
@@ -188,18 +202,18 @@ export function SimulatorPage() {
             </Panel>
           )}
 
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-5">
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-6">
             <Panel title="Crown-jewel likelihood" aside="Most probable path, baseline and now">
               {s && (
                 <ul className="space-y-2.5">
                   {s.crownJewels.map((c) => (
                     <li key={c.id} className="text-[12.5px]">
                       <div className="flex justify-between"><span className="mono">{c.id}</span>
-                        <span className="text-fg-2">{pct(c.probabilityBaseline)} <span className="text-fg-3">→</span> <span className={c.probabilityNow < c.probabilityBaseline - 1e-6 ? 'text-ok' : c.probabilityNow > c.probabilityBaseline + 1e-6 ? 'text-crit' : 'text-fg'}>{pct(c.probabilityNow)}</span></span>
+                        <span className="text-fg-2 mono">{pct(c.probabilityBaseline)} <span className="text-fg-3">→</span> <span className={c.probabilityNow < c.probabilityBaseline - 1e-6 ? 'text-ok' : c.probabilityNow > c.probabilityBaseline + 1e-6 ? 'text-crit' : 'text-fg'}>{pct(c.probabilityNow)}</span></span>
                       </div>
-                      <div className="relative h-1.5 rounded-full bg-ink-4 mt-1">
-                        <div className="absolute inset-y-0 left-0 rounded-full bg-fg-3/50" style={{ width: `${c.probabilityBaseline * 100}%` }} />
-                        <div className="absolute inset-y-0 left-0 rounded-full bg-signal transition-[width] duration-500" style={{ width: `${c.probabilityNow * 100}%`, opacity: 0.85 }} />
+                      <div className="relative h-1.5 rounded-full bg-hairline mt-1.5">
+                        <div className="absolute inset-y-0 left-0 rounded-full bg-subtle/60" style={{ width: `${c.probabilityBaseline * 100}%` }} />
+                        <div className="absolute inset-y-0 left-0 rounded-full bg-teal transition-[width] duration-500 ease-out" style={{ width: `${c.probabilityNow * 100}%` }} />
                       </div>
                     </li>
                   ))}
@@ -207,7 +221,7 @@ export function SimulatorPage() {
               )}
             </Panel>
             <Panel title="Current blast radius" pad={false}>
-              <NetworkCanvas topology={topology} overlay={overlay} dimUnmarked={!!blast.data?.active} interactive={false} compact className="h-[300px] rounded-b-[10px]" />
+              <div className="px-5 pb-5"><NetworkCanvas topology={topology} overlay={overlay} dimUnmarked={!!blast.data?.active} interactive={false} compact className="h-[300px] rounded-[12px]" /></div>
             </Panel>
           </div>
 
@@ -217,14 +231,14 @@ export function SimulatorPage() {
             ) : (
               <div className="grid lg:grid-cols-3 gap-5">
                 <div>
-                  <h3 className="text-[12.5px] text-fg-2 mb-2">Patches by drop in expected exposure</h3>
+                  <h3 className="text-[13px] font-medium text-headline mb-2.5">Patches by drop in expected exposure</h3>
                   <ul className="space-y-2">
                     {choke.data.patches.map((p) => (
-                      <li key={p.record} className="rounded-md border border-line-soft p-2.5 text-[12.5px]">
+                      <li key={p.record} className="rounded-[10px] border border-hairline bg-raised p-3 text-[12.5px]">
                         <div className="mono">{p.vuln}</div>
                         <div className="text-fg-3">{p.name} on {p.device}</div>
                         <div className="flex items-center justify-between mt-1.5">
-                          <span className="text-fg-2">{p.exposureBefore.toFixed(2)} → <span className="text-ok">{p.exposureAfter.toFixed(2)}</span></span>
+                          <span className="text-fg-2 mono">{p.exposureBefore.toFixed(2)} → <span className="text-ok font-medium">{p.exposureAfter.toFixed(2)}</span></span>
                           <Button size="sm" onClick={() => apply({ type: 'patch', vuln: p.vuln, device: p.device })}>Apply</Button>
                         </div>
                       </li>
@@ -233,10 +247,10 @@ export function SimulatorPage() {
                   </ul>
                 </div>
                 <div>
-                  <h3 className="text-[12.5px] text-fg-2 mb-2">Connections to block</h3>
+                  <h3 className="text-[13px] font-medium text-headline mb-2.5">Connections to block</h3>
                   <ul className="space-y-2">
                     {choke.data.edges.map((e) => (
-                      <li key={e.id} className="rounded-md border border-line-soft p-2.5 text-[12.5px]">
+                      <li key={e.id} className="rounded-[10px] border border-hairline bg-raised p-3 text-[12.5px]">
                         <div className="mono">{e.from} → {e.to}</div>
                         <div className="text-fg-3">{e.protocol}: removes {e.crownCut} crown jewel{e.crownCut === 1 ? '' : 's'}, {e.reachCut} device{e.reachCut === 1 ? '' : 's'}</div>
                         <div className="flex justify-end mt-1.5"><Button size="sm" onClick={() => apply({ type: 'disableConnection', from: e.from, to: e.to })}>Apply</Button></div>
@@ -245,10 +259,10 @@ export function SimulatorPage() {
                   </ul>
                 </div>
                 <div>
-                  <h3 className="text-[12.5px] text-fg-2 mb-2">Devices to isolate (choke points)</h3>
+                  <h3 className="text-[13px] font-medium text-headline mb-2.5">Devices to isolate (choke points)</h3>
                   <ul className="space-y-2">
                     {choke.data.nodes.map((n) => (
-                      <li key={n.id} className="rounded-md border border-line-soft p-2.5 text-[12.5px]">
+                      <li key={n.id} className="rounded-[10px] border border-hairline bg-raised p-3 text-[12.5px]">
                         <div className="mono">{n.id}</div>
                         <div className="text-fg-3">Removes {n.crownCut} crown jewel{n.crownCut === 1 ? '' : 's'} and {n.reachCut} other device{n.reachCut === 1 ? '' : 's'}</div>
                         <div className="flex justify-end mt-1.5"><Button size="sm" onClick={() => apply({ type: 'isolate', device: n.id })}>Apply</Button></div>

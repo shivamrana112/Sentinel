@@ -9,7 +9,7 @@ export const num = (n: number | null | undefined, d = 1) => (n === null || n ===
 export const us = (micros: number) => (micros >= 1000 ? `${(micros / 1000).toFixed(2)} ms` : `${micros.toFixed(micros < 10 ? 2 : 0)} µs`);
 
 export const severityTone = (cvss: number) => (cvss >= 9 ? 'crit' : cvss >= 7 ? 'warn' : cvss >= 4 ? 'link' : 'fg-3');
-export const actionTone = (a: string) => (a === 'Act' ? 'crit' : a === 'Attend' ? 'warn' : 'ok');
+export const actionTone = (a: string) => (a === 'Act' ? 'crit' : a === 'Attend' ? 'warn' : 'track');
 
 export const TYPE_LABEL: Record<string, string> = {
   internet: 'Internet',

@@ -6,10 +6,11 @@
 // radius rings, traversal steps, highlighted paths) is passed in from engine
 // results by the page that hosts the canvas.
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { Maximize2, Minus, Plus } from 'lucide-react';
+import { Maximize2, Minus, Plus, Scissors } from 'lucide-react';
 import type { Connection, Device, Topology } from '../types';
 import { iconFor } from './DeviceIcon';
 import { call } from '../api';
+import { CANVAS, LIGHT, reachFill } from '../lib/palette';
 
 export interface NodeOverlay {
   ring?: number;          // BFS hop layer (0 = source)
@@ -36,6 +37,9 @@ const W = 1600;
 const H = 980;
 
 type View = { x: number; y: number; k: number };
+
+// Diamond outline centred on the node, used for crown jewels.
+const diamond = (h: number) => `M0,${-h} L${h},0 L0,${h} L${-h},0 Z`;
 
 function edgeKey(a: string, b: string) {
   return `${a}>${b}`;
@@ -192,30 +196,39 @@ function NetworkCanvasImpl({
     const x2 = b.x - (dx / len) * (r + 4) + nx * off, y2 = b.y - (dy / len) * (r + 4) + ny * off;
     const ov = overlay;
     const reached = ov && ov[c.from] && ov[c.to] && ov[c.from].tone !== 'muted' && ov[c.to].tone !== 'muted';
-    let stroke = '#2a3a4d';
+    // Attack path: red, thick, arrowed, flowing. Reached and traversal edges:
+    // muted teal. Disabled (interdicted) edges: dashed with a scissors mark.
+    let stroke: string = CANVAS.edge;
     let width = 1;
-    let opacity = 0.55;
+    let opacity = 1;
     let marker = 'url(#arrow)';
-    if (dimUnmarked && !reached) opacity = 0.12;
-    if (reached && dimUnmarked) { stroke = '#2f6f82'; opacity = 0.55; }
-    if (touchesFocus) { stroke = '#7f93ab'; opacity = 0.95; }
-    if (inTree) { stroke = '#34d3f5'; opacity = 0.85; width = 1.6; marker = 'url(#arrow-signal)'; }
-    if (onPath) { stroke = '#34d3f5'; opacity = 1; width = 2.6; marker = 'url(#arrow-signal)'; }
-    if (!c.enabled) { stroke = '#4a5566'; opacity = dimUnmarked ? 0.1 : 0.35; marker = 'url(#arrow)'; }
+    if (dimUnmarked && !reached) opacity = 0.4;
+    if (reached && dimUnmarked) { stroke = CANVAS.path; opacity = 0.6; width = 1.3; marker = 'url(#arrow-path)'; }
+    if (touchesFocus) { stroke = CANVAS.edgeFocus; opacity = 1; }
+    if (inTree) { stroke = CANVAS.pathBright; opacity = 0.95; width = 1.8; marker = 'url(#arrow-path)'; }
+    if (onPath) { stroke = CANVAS.attack; opacity = 1; width = 3; marker = 'url(#arrow-attack)'; }
+    if (!c.enabled) { stroke = CANVAS.disabled; opacity = dimUnmarked ? 0.45 : 0.9; width = 1.2; marker = 'url(#arrow)'; }
     const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
     return (
       <g key={c.id}>
         <line
           x1={x1} y1={y1} x2={x2} y2={y2}
           stroke={stroke} strokeWidth={width} strokeOpacity={opacity}
-          strokeDasharray={!c.enabled ? '3 4' : undefined}
+          strokeDasharray={!c.enabled ? '4 4' : undefined}
+          strokeLinecap="round"
           className={onPath ? 'path-flow' : undefined}
           markerEnd={marker}
         />
+        {!c.enabled && (
+          <g transform={`translate(${mx},${my})`} pointerEvents="none" opacity={dimUnmarked ? 0.6 : 1}>
+            <circle r={8} fill={CANVAS.bg} stroke={CANVAS.disabled} strokeWidth={1} />
+            <Scissors x={-5} y={-5} width={10} height={10} color={CANVAS.muted} strokeWidth={2} />
+          </g>
+        )}
         {(onPath || (labelEdges && touchesFocus)) && c.enabled && (
           <g transform={`translate(${mx},${my})`} pointerEvents="none">
-            <rect x={-20} y={-8} width={40} height={16} rx={4} fill="#0a0f15" stroke={onPath ? '#34d3f5' : '#233142'} strokeOpacity={0.8} />
-            <text textAnchor="middle" y={4} fontSize={9.5} fill={onPath ? '#34d3f5' : '#a7b4c4'} fontFamily="JetBrains Mono Variable, monospace">
+            <rect x={-21} y={-8.5} width={42} height={17} rx={8.5} fill={CANVAS.chip} stroke={onPath ? CANVAS.attack : CANVAS.segmentLine} strokeOpacity={0.9} />
+            <text textAnchor="middle" y={3.5} fontSize={9.5} fill={onPath ? CANVAS.text : CANVAS.muted} fontFamily="JetBrains Mono Variable, monospace">
               {c.protocol}
             </text>
           </g>
@@ -235,22 +248,23 @@ function NetworkCanvasImpl({
     const compromised = d.status === 'compromised';
     const isolated = d.status === 'isolated';
     const onPath = pathSet.has(d.id);
-    let fill = '#151d27';
-    let stroke = '#324559';
-    let iconColor = '#a7b4c4';
+    let fill: string = CANVAS.node;
+    let stroke: string = CANVAS.nodeRing;
+    let iconColor: string = CANVAS.text;
     let opacity = 1;
-    if (dimUnmarked && !ov) opacity = 0.28;
-    if (ov?.tone === 'muted') opacity = 0.28;
+    if (dimUnmarked && !ov) opacity = 0.32;
+    if (ov?.tone === 'muted') opacity = 0.32;
     if (ov && ov.tone !== 'muted') {
-      stroke = '#34d3f5';
-      fill = `rgba(52,211,245,${0.08 + 0.32 * (ov.probability ?? 0.5)})`;
-      iconColor = '#e6edf5';
+      stroke = CANVAS.pathBright;
+      fill = reachFill(ov.probability ?? 0.5);
+      iconColor = CANVAS.text;
     }
-    if (ov?.tone === 'current') { fill = '#34d3f5'; iconColor = '#05080c'; }
-    if (ov?.tone === 'frontier') { stroke = '#6c95ff'; fill = 'rgba(108,149,255,0.18)'; }
-    if (onPath) { stroke = '#34d3f5'; iconColor = '#e6edf5'; opacity = 1; }
-    if (compromised) { fill = '#ff5b61'; stroke = '#ff5b61'; iconColor = '#05080c'; opacity = 1; }
-    if (isolated) { fill = '#0f151d'; stroke = '#6b7a8d'; iconColor = '#6b7a8d'; }
+    if (ov?.tone === 'current') { fill = CANVAS.pathBright; stroke = CANVAS.nodeRingStrong; iconColor = CANVAS.bg; }
+    if (ov?.tone === 'frontier') { stroke = CANVAS.info; fill = CANVAS.frontierFill; }
+    if (onPath) { stroke = CANVAS.attack; iconColor = CANVAS.text; opacity = 1; }
+    if (crown && !compromised && !isolated) { stroke = CANVAS.jewel; }
+    if (compromised) { fill = CANVAS.attack; stroke = CANVAS.nodeRingStrong; iconColor = CANVAS.white; opacity = 1; }
+    if (isolated) { fill = CANVAS.isolated; stroke = CANVAS.disabled; iconColor = CANVAS.muted; }
     const focusDim = focusNeighbours && !focusNeighbours.has(d.id) ? 0.45 : 1;
     const Icon = iconFor(d.type);
     const r = crown ? 15 : d.type === 'workstation' ? 11 : 13;
@@ -269,25 +283,32 @@ function NetworkCanvasImpl({
         onPointerEnter={() => setHover(d.id)}
         onPointerLeave={() => setHover((h) => (h === d.id ? null : h))}
       >
-        {compromised && <circle r={r} fill="none" stroke="#ff5b61" strokeWidth={2} className="pulse-ring" />}
-        {ov?.tone === 'current' && <circle r={r} fill="none" stroke="#34d3f5" strokeWidth={2} className="pulse-ring" />}
-        {crown && <circle r={r + 5} fill="none" stroke="#f2b544" strokeWidth={1.4} strokeDasharray="2 3" opacity={0.9} />}
-        {isSel && <circle r={r + (crown ? 9 : 6)} fill="none" stroke="#e6edf5" strokeWidth={1.5} />}
-        <circle r={r} fill={fill} stroke={stroke} strokeWidth={1.4} strokeDasharray={isolated ? '3 2' : undefined} />
-        <Icon x={-7} y={-7} width={14} height={14} color={iconColor} strokeWidth={1.9} />
+        {compromised && <circle r={r} fill="none" stroke={CANVAS.attack} strokeWidth={2} className="pulse-ring" />}
+        {compromised && <circle r={r + 4.5} fill="none" stroke={CANVAS.attack} strokeWidth={1.6} />}
+        {ov?.tone === 'current' && <circle r={r} fill="none" stroke={CANVAS.pathBright} strokeWidth={2} className="pulse-ring" />}
+        {crown && (
+          <>
+            <path d={diamond(r + 10)} fill={CANVAS.jewel} opacity={0.5} filter="url(#jewel-glow)" className="jewel-glow" />
+            <path d={diamond(r + 7)} fill="none" stroke={CANVAS.jewel} strokeWidth={1.6} />
+          </>
+        )}
+        {isSel && <circle r={r + (crown ? 12 : 6)} fill="none" stroke={CANVAS.nodeRingStrong} strokeWidth={1.5} strokeDasharray={crown ? '3 3' : undefined} />}
+        <circle r={r} fill={fill} stroke={stroke} strokeWidth={crown || compromised ? 1.6 : 1.1} strokeDasharray={isolated ? '3 2' : undefined} />
+        <Icon x={-7} y={-7} width={14} height={14} color={iconColor} strokeWidth={1.8} />
         {d.maxCvss >= 7 && !compromised && (
-          <circle cx={r * 0.72} cy={-r * 0.72} r={3.6} fill={d.maxCvss >= 9 ? '#ff5b61' : '#f2b544'} stroke="#05080c" strokeWidth={1.2} />
+          <circle cx={r * 0.72} cy={-r * 0.72} r={3.6} fill={d.maxCvss >= 9 ? CANVAS.attack : CANVAS.jewel} stroke={CANVAS.bg} strokeWidth={1.4} />
         )}
         {showLabel && (
           <text
-            y={r + 13}
+            y={r + (crown ? 19 : 14)}
             textAnchor="middle"
             fontSize={d.type === 'workstation' ? 9.5 : 10.5}
             fontWeight={crown || isSel ? 600 : 450}
-            fill={isSel || onPath ? '#e6edf5' : '#a7b4c4'}
+            fill={isSel || onPath || crown ? CANVAS.text : CANVAS.muted}
+            fontFamily="JetBrains Mono Variable, monospace"
             paintOrder="stroke"
-            stroke="#05080c"
-            strokeWidth={3}
+            stroke={CANVAS.bg}
+            strokeWidth={3.5}
             pointerEvents="none"
           >
             {d.id}
@@ -314,17 +335,23 @@ function NetworkCanvasImpl({
       >
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 z" fill="#4b5e75" />
+            <path d="M0,0 L10,5 L0,10 z" fill={CANVAS.edgeArrow} />
           </marker>
-          <marker id="arrow-signal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 z" fill="#34d3f5" />
+          <marker id="arrow-path" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill={CANVAS.path} />
           </marker>
+          <marker id="arrow-attack" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill={CANVAS.attack} />
+          </marker>
+          <filter id="jewel-glow" x="-100%" y="-100%" width="300%" height="300%">
+            <feGaussianBlur stdDeviation="6" />
+          </filter>
         </defs>
         <g transform={`translate(${view.x},${view.y}) scale(${view.k})`}>
           {topology.segments.map((s) => (
             <g key={s.key}>
-              <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={14} fill={`rgba(108,149,255,${0.012 + s.trust * 0.008})`} stroke="#1c2836" strokeWidth={1} />
-              <text x={s.x + 14} y={s.y + 21} fontSize={12} fontWeight={600} fill="#6b7a8d" style={{ fontStretch: '115%' }}>
+              <rect x={s.x} y={s.y} width={s.w} height={s.h} rx={18} fill={CANVAS.segmentFill} stroke={CANVAS.segmentLine} strokeWidth={1} />
+              <text x={s.x + 16} y={s.y + 24} fontSize={13} fontWeight={500} fill={CANVAS.muted} fontFamily="Newsreader Variable, Georgia, serif" letterSpacing="0.01em">
                 {s.name}
               </text>
             </g>
@@ -334,22 +361,22 @@ function NetworkCanvasImpl({
         </g>
       </svg>
       {interactive && (
-        <div className="absolute right-3 bottom-3 flex flex-col gap-1 no-print">
-          <button aria-label="Zoom in" onClick={() => zoomBy(1.25)} className="size-8 grid place-items-center rounded-md bg-ink-2/90 border border-line text-fg-2 hover:text-fg"><Plus className="size-4" /></button>
-          <button aria-label="Zoom out" onClick={() => zoomBy(0.8)} className="size-8 grid place-items-center rounded-md bg-ink-2/90 border border-line text-fg-2 hover:text-fg"><Minus className="size-4" /></button>
-          <button aria-label="Reset view" onClick={() => setView({ x: 0, y: 0, k: 1 })} className="size-8 grid place-items-center rounded-md bg-ink-2/90 border border-line text-fg-2 hover:text-fg"><Maximize2 className="size-3.5" /></button>
+        <div className="absolute right-3 top-3 flex flex-col rounded-[9px] overflow-hidden border border-white/12 bg-canvas/90 backdrop-blur-sm no-print divide-y divide-white/10">
+          <button aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(1.25)} className="size-8 grid place-items-center text-canvas-muted hover:text-canvas-text hover:bg-white/8"><Plus className="size-4" /></button>
+          <button aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(0.8)} className="size-8 grid place-items-center text-canvas-muted hover:text-canvas-text hover:bg-white/8"><Minus className="size-4" /></button>
+          <button aria-label="Reset view" title="Reset view" onClick={() => setView({ x: 0, y: 0, k: 1 })} className="size-8 grid place-items-center text-canvas-muted hover:text-canvas-text hover:bg-white/8"><Maximize2 className="size-3.5" /></button>
         </div>
       )}
       {hovered && interactive && (
-        <div className="absolute left-3 bottom-3 pointer-events-none rounded-md bg-ink-2/95 border border-line px-3 py-2 text-xs max-w-[280px]">
-          <div className="font-semibold text-fg text-[13px]">{hovered.name}</div>
+        <div className="absolute right-14 top-3 pointer-events-none rounded-[10px] bg-raised border border-hairline shadow-[var(--shadow-pop)] px-3 py-2.5 text-xs max-w-[280px] text-fg">
+          <div className="font-semibold text-headline text-[13px]">{hovered.name}</div>
           <div className="mono text-fg-3">{hovered.id} {hovered.ip}</div>
           <div className="mt-1 text-fg-2">
-            Criticality {hovered.criticality}/5, risk {hovered.risk.toFixed(1)}
-            {hovered.maxCvss > 0 && <>, max CVSS {hovered.maxCvss.toFixed(1)}</>}
+            Criticality {hovered.criticality}/5, risk <span className="mono">{hovered.risk.toFixed(1)}</span>
+            {hovered.maxCvss > 0 && <>, max CVSS <span className="mono">{hovered.maxCvss.toFixed(1)}</span></>}
           </div>
           {overlay?.[hovered.id]?.probability !== undefined && (
-            <div className="text-signal">Reach likelihood {(overlay[hovered.id].probability! * 100).toFixed(1)}%</div>
+            <div className="text-ok">Reach likelihood <span className="mono">{(overlay[hovered.id].probability! * 100).toFixed(1)}%</span></div>
           )}
         </div>
       )}
@@ -359,18 +386,41 @@ function NetworkCanvasImpl({
 
 export const NetworkCanvas = memo(NetworkCanvasImpl);
 
-export function CanvasLegend() {
+// Legend for the canvas. `onDark` renders it as a chip inside the canvas
+// panel; otherwise it sits on a light surface below the graph.
+export function CanvasLegend({ onDark }: { onDark?: boolean }) {
+  const line = (color: string, dashed?: boolean, w = 2) => (
+    <svg width="22" height="10" aria-hidden className="shrink-0">
+      <line x1="1" y1="5" x2="17" y2="5" stroke={color} strokeWidth={w} strokeDasharray={dashed ? '3 3' : undefined} strokeLinecap="round" />
+      <path d="M16,1.5 L21,5 L16,8.5 z" fill={color} />
+    </svg>
+  );
+  const node = (fill: string, stroke: string, ring?: boolean) => (
+    <svg width="14" height="14" aria-hidden className="shrink-0">
+      <circle cx="7" cy="7" r={ring ? 4.2 : 5.5} fill={fill} stroke={stroke} strokeWidth={1.2} />
+      {ring && <circle cx="7" cy="7" r="6.3" fill="none" stroke={fill} strokeWidth={1} />}
+    </svg>
+  );
+  const jewel = (
+    <svg width="14" height="14" aria-hidden className="shrink-0"><path d="M7 0.8 L13.2 7 L7 13.2 L0.8 7 Z" fill="none" stroke={CANVAS.jewel} strokeWidth={1.5} /></svg>
+  );
+  const dot = (c: string) => <svg width="8" height="8" aria-hidden className="shrink-0"><circle cx="4" cy="4" r="3.4" fill={c} /></svg>;
+  const cut = (
+    <span className="flex items-center gap-0.5">{line(onDark ? CANVAS.disabled : LIGHT.subtle, true, 1.4)}<Scissors className="size-3" aria-hidden /></span>
+  );
   const item = (el: React.ReactNode, label: string) => (
-    <div className="flex items-center gap-1.5">{el}<span>{label}</span></div>
+    <li className="flex items-center gap-1.5">{el}<span>{label}</span></li>
   );
   return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11.5px] text-fg-3">
-      {item(<span className="size-3 rounded-full bg-crit" />, 'Simulated compromise')}
-      {item(<span className="size-3 rounded-full border border-signal bg-signal/25" />, 'Potentially reachable')}
-      {item(<span className="size-3 rounded-full border border-dashed border-warn" />, 'Crown jewel')}
-      {item(<span className="size-2 rounded-full bg-crit" />, 'CVSS 9+ open')}
-      {item(<span className="size-2 rounded-full bg-warn" />, 'CVSS 7+ open')}
-      {item(<span className="w-4 border-t border-dashed border-fg-3" />, 'Disabled connection')}
-    </div>
+    <ul aria-label="Map legend" className={`flex flex-wrap gap-x-4 gap-y-1.5 text-[11.5px] ${onDark ? 'text-canvas-muted' : 'text-fg-3'}`}>
+      {item(node(CANVAS.attack, CANVAS.nodeRingStrong, true), 'Simulated compromise')}
+      {item(node(reachFill(0.6), CANVAS.pathBright), 'Potentially reachable')}
+      {item(jewel, 'Crown jewel')}
+      {item(line(CANVAS.attack, false, 2.6), 'Attack path')}
+      {item(line(CANVAS.path), 'Reachable route')}
+      {item(cut, 'Disabled connection')}
+      {item(dot(CANVAS.attack), 'CVSS 9+ open')}
+      {item(dot(CANVAS.jewel), 'CVSS 7+ open')}
+    </ul>
   );
 }

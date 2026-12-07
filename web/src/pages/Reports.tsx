@@ -4,9 +4,10 @@ import { useSentinel } from '../store';
 import { call } from '../api';
 import { useEngine } from '../lib/useEngine';
 import type { AttackPath, DeviceBrief, Metrics, QueueItem, TimelineEvent } from '../types';
-import { Button, Empty, Panel, Spinner, Tag } from '../components/ui';
+import { Button, Empty, Nowrap, PageHeader, Panel, Spinner, Tag } from '../components/ui';
 import { PathChain } from '../components/PathView';
 import { clsx, download, pct } from '../lib/format';
+import { LIGHT } from '../lib/palette';
 
 interface Report {
   title: string; organisation: string; scenario: string; disclaimer: string;
@@ -64,24 +65,31 @@ export function ReportsPage() {
   };
   useEffect(() => { generate(); }, [revision]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Headline from the engine-assembled report only.
+  const rm = report?.metrics;
+  const title = report && rm && report.compromised.length > 0
+    ? <>{rm.criticalExposed} crown jewel{rm.criticalExposed === 1 ? '' : 's'} exposed from <Nowrap>{report.compromised.map((c) => c.id).join(', ')}</Nowrap>.</>
+    : 'Reports and history';
+  const metric = report && rm && report.compromised.length > 0
+    ? `${rm.reachable} reachable devices${report.baseline && report.baseline.reachable !== rm.reachable ? ` (baseline ${report.baseline.reachable})` : ''}, ${rm.pathsToCrownJewels} paths to crown jewels; most probable route ${pct(rm.cheapestProbability)}.`
+    : undefined;
+
   return (
-    <div className="p-5 lg:p-7 space-y-5 max-w-[1500px]">
-      <div className="flex flex-wrap items-end justify-between gap-4 no-print">
-        <div>
-          <h1 className="display text-[28px]">Reports and history</h1>
-          <p className="text-fg-2 mt-1 max-w-[75ch]">The report is assembled by the engine from the latest investigation, choke-point analysis and interventions. The timeline is a doubly linked list, so replay steps forwards and backwards in constant time.</p>
-        </div>
-        <div className="flex gap-2">
+    <div className="px-5 py-8 lg:px-10 lg:py-10 space-y-8 max-w-[1440px]">
+      <PageHeader className="no-print" context="Reports and history" title={title} metric={metric} actions={
+        <>
           <Button onClick={generate} disabled={busy}><RefreshCw className="size-4" />Regenerate</Button>
           <Button disabled={!report} onClick={() => report && download(`sentinel-report-${report.scenario}.md`, toMarkdown(report), 'text/markdown')}><Download className="size-4" />Markdown</Button>
           <Button disabled={!report} onClick={() => report && download(`sentinel-report-${report.scenario}.json`, JSON.stringify(report, null, 2), 'application/json')}><FileJson className="size-4" />JSON</Button>
           <Button tone="primary" disabled={!report} onClick={() => window.print()}><Printer className="size-4" />Print or save PDF</Button>
-        </div>
-      </div>
+        </>
+      }>
+        The report is assembled by the engine from the latest investigation, choke-point analysis and interventions. The timeline is a doubly linked list, so replay steps forwards and backwards in constant time.
+      </PageHeader>
 
-      <div className="grid xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-5">
+      <div className="grid xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-6">
         <div className="min-w-0">
-          {err && <div className="text-crit">{err}</div>}
+          {err && <div role="alert" className="text-crit">{err}</div>}
           {!report ? <Spinner label="Assembling report" /> : <ReportView r={report} />}
         </div>
         <div className="no-print min-w-0">
@@ -96,15 +104,15 @@ export function ReportsPage() {
 function ReportView({ r }: { r: Report }) {
   const m = r.metrics;
   return (
-    <article className="panel p-6 space-y-6 print-area">
-      <header className="space-y-1">
+    <article className="panel p-7 lg:p-8 space-y-7 print-area">
+      <header className="space-y-1.5">
         <div className="text-[12.5px] text-fg-3">{r.organisation}, scenario {r.scenario}</div>
-        <h2 className="display text-[24px]">{r.title}</h2>
-        <p className="text-[12.5px] text-warn/90 max-w-[80ch]">{r.disclaimer}</p>
+        <h2 className="display text-[30px] leading-tight">{r.title}</h2>
+        <p className="text-[12.5px] text-warn max-w-[80ch]">{r.disclaimer}</p>
       </header>
       <section>
-        <h3 className="text-[14px] font-semibold mb-2">Summary</h3>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-2 text-[13px]">
+        <h3 className="display text-[20px] mb-2.5">Summary</h3>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-3 text-[13px]">
           <div><span className="text-fg-3">Simulated compromise</span><div>{r.compromised.map((c) => c.id).join(', ') || 'None'}</div></div>
           <div><span className="text-fg-3">Reachable devices</span><div>{m.reachable}{r.baseline && r.baseline.reachable !== m.reachable && <span className="text-fg-3"> (baseline {r.baseline.reachable})</span>}</div></div>
           <div><span className="text-fg-3">Crown jewels exposed</span><div>{m.criticalExposed}</div></div>
@@ -118,13 +126,13 @@ function ReportView({ r }: { r: Report }) {
       )}
       {r.narrative && (
         <section>
-          <h3 className="text-[14px] font-semibold mb-2">Findings</h3>
+          <h3 className="display text-[20px] mb-2.5">Findings</h3>
           <ul className="space-y-1.5 text-[13px] text-fg-2 list-disc pl-5">{r.narrative.map((n, i) => <li key={i}>{n}</li>)}</ul>
         </section>
       )}
       {r.paths && r.paths.length > 0 && (
         <section>
-          <h3 className="text-[14px] font-semibold mb-2">Attack paths to crown jewels</h3>
+          <h3 className="display text-[20px] mb-2.5">Attack paths to crown jewels</h3>
           <div className="space-y-3">
             {r.paths.map((p) => (
               <div key={p.target} className="space-y-1.5">
@@ -137,18 +145,18 @@ function ReportView({ r }: { r: Report }) {
       )}
       {r.queue && r.queue.length > 0 && (
         <section>
-          <h3 className="text-[14px] font-semibold mb-2">Affected devices by investigation priority</h3>
+          <h3 className="display text-[20px] mb-2.5">Affected devices by investigation priority</h3>
           <table className="w-full text-[13px]">
-            <thead><tr className="text-left text-fg-3 text-xs"><th className="font-normal pb-1">Rank</th><th className="font-normal pb-1">Device</th><th className="font-normal pb-1">Why</th><th className="font-normal pb-1 text-right">Risk</th></tr></thead>
+            <thead><tr className="text-left text-fg-3 text-[12px]"><th className="font-medium pb-2">Rank</th><th className="font-medium pb-2">Device</th><th className="font-medium pb-2">Why</th><th className="font-medium pb-2 text-right">Risk</th></tr></thead>
             <tbody>
               {r.queue.map((q) => {
                 const top = Object.entries(q.risk.contributions).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k);
                 return (
                   <tr key={q.id} className="border-t hairline">
-                    <td className="py-1.5 text-fg-3">{q.rank}</td>
-                    <td className="py-1.5"><span className="mono">{q.id}</span> <span className="text-fg-3">{q.name}</span></td>
-                    <td className="py-1.5 text-fg-2 text-[12px]">Driven mostly by {top.join(' and ')}</td>
-                    <td className="py-1.5 text-right">{q.risk.score.toFixed(1)} <Tag tone={q.risk.action === 'Act' ? 'crit' : q.risk.action === 'Attend' ? 'warn' : 'ok'}>{q.risk.action}</Tag></td>
+                    <td className="py-2 text-fg-3 mono">{q.rank}</td>
+                    <td className="py-2"><span className="mono text-headline">{q.id}</span><div className="text-[12px] text-fg-3">{q.name}</div></td>
+                    <td className="py-2 text-fg-2 text-[12px]">Driven mostly by {top.join(' and ')}</td>
+                    <td className="py-2 text-right whitespace-nowrap"><span className="mono">{q.risk.score.toFixed(1)}</span> <Tag tone={q.risk.action === 'Act' ? 'crit' : q.risk.action === 'Attend' ? 'warn' : 'track'}>{q.risk.action}</Tag></td>
                   </tr>
                 );
               })}
@@ -157,7 +165,7 @@ function ReportView({ r }: { r: Report }) {
         </section>
       )}
       <section>
-        <h3 className="text-[14px] font-semibold mb-2">Suggested defensive actions</h3>
+        <h3 className="display text-[20px] mb-2.5">Suggested defensive actions</h3>
         <ol className="space-y-2 text-[13px]">
           {r.recommendations.map((x, i) => (
             <li key={i} className="grid grid-cols-[22px_1fr] gap-2">
@@ -171,7 +179,7 @@ function ReportView({ r }: { r: Report }) {
       </section>
       {r.interventions.length > 0 && (
         <section>
-          <h3 className="text-[14px] font-semibold mb-2">Interventions applied in the simulator</h3>
+          <h3 className="display text-[20px] mb-2.5">Interventions applied in the simulator</h3>
           <ul className="text-[13px] text-fg-2 list-disc pl-5 space-y-1">{r.interventions.map((x, i) => <li key={i}>{x}</li>)}</ul>
         </section>
       )}
@@ -207,23 +215,23 @@ function Replay({ events }: { events: TimelineEvent[] }) {
         <button aria-label="Previous event" onClick={() => { setPlaying(false); setI(Math.max(0, i - 1)); }} className="text-fg-3 hover:text-fg"><ChevronLeft className="size-5" /></button>
         <Button size="sm" tone="primary" onClick={() => { if (i >= events.length - 1) setI(0); setPlaying(!playing); }}>{playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}{playing ? 'Pause' : 'Replay'}</Button>
         <button aria-label="Next event" onClick={() => { setPlaying(false); setI(Math.min(events.length - 1, i + 1)); }} className="text-fg-3 hover:text-fg"><ChevronRight className="size-5" /></button>
-        <span className="text-[12px] text-fg-2 ml-auto">{i + 1} / {events.length}</span>
+        <span className="text-[12px] text-fg-2 ml-auto mono">{i + 1} / {events.length}</span>
       </div>
       <svg viewBox={`0 0 ${Math.max(events.length - 1, 1) * 20 + 10} 60`} className="w-full h-16 mb-3" preserveAspectRatio="none" role="img" aria-label="Reachable devices over the timeline">
-        <polyline fill="none" stroke="#34d3f5" strokeWidth={1.5} vectorEffect="non-scaling-stroke" points={series.map((v, k) => `${5 + k * 20},${55 - (v / max) * 48}`).join(' ')} />
-        <line x1={5 + i * 20} x2={5 + i * 20} y1={0} y2={60} stroke="#e6edf5" strokeOpacity={0.5} vectorEffect="non-scaling-stroke" />
+        <polyline fill="none" stroke={LIGHT.teal} strokeWidth={1.75} vectorEffect="non-scaling-stroke" points={series.map((v, k) => `${5 + k * 20},${55 - (v / max) * 48}`).join(' ')} />
+        <line x1={5 + i * 20} x2={5 + i * 20} y1={0} y2={60} stroke={LIGHT.primary} strokeOpacity={0.45} vectorEffect="non-scaling-stroke" />
       </svg>
       <div className="text-[11px] text-fg-3 -mt-2 mb-3">Reachable devices after each event</div>
-      <div className="rounded-lg border border-signal/30 bg-signal/5 p-3 mb-3">
-        <div className="flex items-center gap-2"><Tag tone={KIND_TONE[cur.kind] ?? 'fg-3'}>{KIND_LABEL[cur.kind] ?? cur.kind}</Tag><span className="text-[11.5px] text-fg-3">+{(cur.t / 1000).toFixed(1)} s</span></div>
-        <div className="font-medium mt-1.5">{cur.title}</div>
+      <div className="rounded-[10px] border border-hairline bg-raised p-3.5 mb-3">
+        <div className="flex items-center gap-2"><Tag tone={KIND_TONE[cur.kind] ?? 'fg-3'}>{KIND_LABEL[cur.kind] ?? cur.kind}</Tag><span className="text-[11.5px] text-fg-3 mono">+{(cur.t / 1000).toFixed(1)} s</span></div>
+        <div className="font-medium text-headline mt-1.5">{cur.title}</div>
         <div className="text-[12.5px] text-fg-2 mt-1">{cur.detail}</div>
       </div>
       <ol className="max-h-[420px] overflow-y-auto space-y-0.5 pr-1">
         {events.map((e, k) => (
           <li key={e.seq}>
-            <button onClick={() => { setPlaying(false); setI(k); }} className={clsx('w-full text-left grid grid-cols-[10px_1fr] gap-2 rounded px-2 py-1.5 text-[12.5px]', k === i ? 'bg-ink-3 text-fg' : k < i ? 'text-fg-2 hover:bg-ink-3/50' : 'text-fg-3 hover:bg-ink-3/50')}>
-              <span className={clsx('mt-1.5 size-2 rounded-full', e.kind === 'compromise' ? 'bg-crit' : e.kind === 'intervention' ? 'bg-ok' : e.kind === 'change' ? 'bg-warn' : 'bg-signal')} />
+            <button onClick={() => { setPlaying(false); setI(k); }} className={clsx('w-full text-left grid grid-cols-[10px_1fr] gap-2 rounded px-2 py-1.5 text-[12.5px]', k === i ? 'bg-tint text-headline font-medium' : k < i ? 'text-fg-2 hover:bg-tint/60' : 'text-fg-3 hover:bg-tint/60')}>
+              <span className={clsx('mt-1.5 size-2 rounded-full', e.kind === 'compromise' ? 'bg-danger' : e.kind === 'intervention' ? 'bg-teal' : e.kind === 'change' ? 'bg-amber' : 'bg-info')} />
               <span className="truncate">{e.title}</span>
             </button>
           </li>

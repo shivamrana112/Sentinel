@@ -20,18 +20,18 @@ export function RiskBreakdown({ risk }: { risk: DeviceDetail['risk'] }) {
   return (
     <div>
       <div className="flex items-baseline gap-2">
-        <span className="display text-[26px]">{risk.score.toFixed(1)}</span>
+        <span className="display text-[34px] leading-none">{risk.score.toFixed(1)}</span>
         <span className="text-fg-3 text-xs">of 100</span>
         <Tag tone={actionTone(risk.action)} className="ml-auto">{risk.action}</Tag>
       </div>
-      <div className="mt-3 space-y-2">
+      <div className="mt-4 space-y-3">
         {(Object.keys(FACTOR_LABEL) as RiskFactor[]).map((f) => (
           <div key={f} className="grid grid-cols-[1fr_auto] gap-x-2 gap-y-0.5 items-center">
             <span className="text-[12.5px] text-fg-2">{FACTOR_LABEL[f]}</span>
             <span className="text-[11.5px] text-fg-3 mono">
               {risk.weights[f].toFixed(2)} × {risk.factors[f].toFixed(2)} = <span className="text-fg">{risk.contributions[f].toFixed(1)}</span>
             </span>
-            <Bar value={risk.contributions[f]} max={100 * risk.weights[f]} tone="signal" className="col-span-2" />
+            <Bar value={risk.contributions[f]} max={100 * risk.weights[f]} tone={actionTone(risk.action)} className="col-span-2" />
           </div>
         ))}
       </div>
@@ -56,13 +56,13 @@ export function DeviceDrawer({ id, onClose }: { id: string; onClose: () => void 
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      <header className="p-4 border-b hairline">
+      <header className="p-5 border-b hairline">
         <div className="flex items-start gap-3">
-          <div className="size-10 rounded-lg grid place-items-center bg-ink-3 border border-line shrink-0">
-            <DeviceIcon type={d.type} className="size-5 text-fg-2" />
+          <div className="size-10 rounded-full grid place-items-center bg-canvas ring-1 ring-hairline shrink-0">
+            <DeviceIcon type={d.type} className="size-[18px] text-canvas-text" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="font-semibold text-[15px] leading-snug">{d.name}</div>
+            <div className="display text-[22px] leading-tight">{d.name}</div>
             <div className="mono text-fg-3 text-xs mt-0.5">{d.id}</div>
           </div>
           <button onClick={onClose} aria-label="Close device panel" className="text-fg-3 hover:text-fg"><X className="size-4" /></button>
@@ -97,16 +97,16 @@ export function DeviceDrawer({ id, onClose }: { id: string; onClose: () => void 
         </div>
       </header>
 
-      <div className="flex gap-1 px-4 pt-3 border-b hairline" role="tablist">
+      <div className="flex gap-1 px-5 pt-3 border-b hairline" role="tablist">
         {([['overview', 'Overview'], ['vulns', `Vulnerabilities (${openVulns.length})`], ['links', `Connections (${d.outgoing.length + d.incoming.length})`]] as const).map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`px-2.5 pb-2 text-[13px] border-b-2 -mb-px ${tab === k ? 'border-signal text-fg' : 'border-transparent text-fg-3 hover:text-fg-2'}`}>
+            className={`px-2.5 pb-2.5 text-[13px] border-b-2 -mb-px ${tab === k ? 'border-primary text-primary font-medium' : 'border-transparent text-fg-3 hover:text-fg'}`}>
             {l}
           </button>
         ))}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-5">
+      <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-6">
         {tab === 'overview' && (
           <>
             <KeyValue rows={[
@@ -118,14 +118,14 @@ export function DeviceDrawer({ id, onClose }: { id: string; onClose: () => void 
               ['Criticality', `${d.criticality} of 5`],
               ['Exposure', d.exposure >= 0.9 ? 'Internet facing' : `${num(d.exposure, 1)} (internal)`],
             ]} />
-            <div className="rounded-lg bg-ink-1 border border-line-soft p-3 text-[12px] text-fg-2 flex gap-2">
-              <Hash className="size-3.5 mt-0.5 text-signal shrink-0" />
+            <div className="rounded-[10px] bg-surface border border-hairline p-3 text-[12px] text-fg-2 flex gap-2">
+              <Hash className="size-3.5 mt-0.5 text-info shrink-0" />
               <span>
                 Found through the device-ID hash table (separate chaining): bucket {d.hashLookup.bucket} of {d.hashLookup.capacity}, position {d.hashLookup.chainPosition} in its chain.
               </span>
             </div>
             <div>
-              <h3 className="text-[13px] font-semibold mb-2">Risk score</h3>
+              <h3 className="display text-[19px] mb-2">Risk score</h3>
               <RiskBreakdown risk={d.risk} />
             </div>
             {d.type !== 'internet' && (
@@ -142,7 +142,7 @@ export function DeviceDrawer({ id, onClose }: { id: string; onClose: () => void 
           <div className="space-y-3">
             {d.vulnerabilities.length === 0 && <div className="text-fg-2 text-[13px]">No vulnerabilities are recorded for this device.</div>}
             {d.vulnerabilities.map((v) => (
-              <div key={v.record} className="rounded-lg border border-line-soft p-3">
+              <div key={v.record} className="rounded-[10px] border border-hairline bg-surface p-3.5">
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="mono text-[12.5px] text-fg">{v.id}</div>
@@ -169,16 +169,16 @@ export function DeviceDrawer({ id, onClose }: { id: string; onClose: () => void 
           <div className="space-y-5">
             {([['Outgoing: where an attacker on this device could move', d.outgoing, 'to'], ['Incoming: who could move to this device', d.incoming, 'from']] as const).map(([title, list, side]) => (
               <div key={title}>
-                <h3 className="text-[12.5px] text-fg-2 mb-2">{title}</h3>
+                <h3 className="text-[13px] font-medium text-headline mb-2">{title}</h3>
                 {list.length === 0 && <div className="text-fg-3 text-[12.5px]">None</div>}
                 <ul className="space-y-1">
                   {list.map((c) => (
-                    <li key={c.id} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 rounded px-2 py-1.5 bg-ink-1">
+                    <li key={c.id} className="grid grid-cols-[1fr_auto_auto] items-center gap-2 px-1 py-2 border-b hairline last:border-b-0">
                       <span className="min-w-0">
                         <span className="mono text-[12px] text-fg block truncate">{side === 'to' ? c.to : c.from}</span>
                         <span className="text-[11.5px] text-fg-3">{c.protocol} {c.technique}{c.enablingVulns.length ? `, eased by ${c.enablingVulns[0]}` : ''}</span>
                       </span>
-                      <span className={`text-[12px] ${c.enabled ? 'text-fg-2' : 'text-fg-3 line-through'}`} title="Estimated hop success likelihood">{pct(c.p)}</span>
+                      <span className={`mono text-[12px] ${c.enabled ? 'text-fg-2' : 'text-fg-3 line-through'}`} title="Estimated hop success likelihood">{pct(c.p)}</span>
                       <button
                         title={c.userDisabled ? 'Re-enable connection' : 'Disable connection (firewall rule)'}
                         aria-label={c.userDisabled ? 'Re-enable connection' : 'Disable connection'}

@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Play } from 'lucide-react';
 import { call } from '../api';
 import { useSentinel } from '../store';
-import { Bar, Button, ErrorNote, Field, Panel, Segmented, Select, Spinner, Tag, inputCls } from '../components/ui';
+import { Bar, Button, ErrorNote, Field, PageHeader, Panel, Segmented, Select, Spinner, Tag, inputCls } from '../components/ui';
 import { HeapTree } from '../components/HeapTree';
 import { TreeView, type TreeNode } from '../components/TreeView';
 import { NetworkCanvas, type NodeOverlay } from '../components/NetworkCanvas';
 import { clsx, us } from '../lib/format';
+import { heatFill, LIGHT } from '../lib/palette';
 
 type Tab = 'graph' | 'heap' | 'hash' | 'avl' | 'trie' | 'matrix' | 'bench' | 'complexity';
 const TABS: { value: Tab; label: string }[] = [
@@ -41,13 +42,10 @@ function Explain({ children }: { children: ReactNode }) {
 export function LabPage() {
   const [tab, setTab] = useState<Tab>('graph');
   return (
-    <div className="p-5 lg:p-7 space-y-5 max-w-[1500px]">
-      <div>
-        <h1 className="display text-[28px]">DSA laboratory</h1>
-        <p className="text-fg-2 mt-1 max-w-[80ch]">
-          The same C++ structures that power the investigation, exposed one at a time. Sandboxes are separate from the live network, so experiments here never change the analysis.
-        </p>
-      </div>
+    <div className="px-5 py-8 lg:px-10 lg:py-10 space-y-8 max-w-[1440px]">
+      <PageHeader context="DSA laboratory" title="The structures behind every finding.">
+        The same C++ structures that power the investigation, exposed one at a time. Sandboxes are separate from the live network, so experiments here never change the analysis.
+      </PageHeader>
       <div className="overflow-x-auto"><Segmented value={tab} onChange={setTab} options={TABS} /></div>
       {tab === 'graph' && <GraphLab />}
       {tab === 'heap' && <HeapLab />}
@@ -102,7 +100,7 @@ function GraphLab() {
           {runs && (
             <>
               <input type="range" min={0} max={max} value={step} onChange={(e) => setStep(+e.target.value)} className="w-60" aria-label="Step" />
-              <span className="text-[12.5px] text-fg-2">Step {step + 1} of {max + 1}</span>
+              <span className="text-[12.5px] text-fg-2 mono">Step {step + 1} of {max + 1}</span>
             </>
           )}
         </div>
@@ -112,9 +110,9 @@ function GraphLab() {
         <div className="grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] gap-5">
           <div className="grid grid-cols-3 gap-3">
             {(['bfs', 'dfs', 'dijkstra'] as const).map((a) => (
-              <button key={a} onClick={() => setFocus(a)} className={clsx('panel p-3 text-left min-w-0', focus === a && 'border-signal/50')}>
+              <button key={a} onClick={() => setFocus(a)} aria-pressed={focus === a} className={clsx('panel p-3 text-left min-w-0 transition-colors', focus === a ? 'border-primary/50 bg-raised' : 'hover:bg-raised')}>
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold">{a === 'dijkstra' ? 'Dijkstra' : a.toUpperCase()}</span>
+                  <span className="display text-[17px]">{a === 'dijkstra' ? 'Dijkstra' : a.toUpperCase()}</span>
                   <Tag tone={focus === a ? 'signal' : 'fg-3'}>{runs[a].complexity}</Tag>
                 </div>
                 <div className="text-[11.5px] text-fg-3 mt-1">{runs[a].structure}</div>
@@ -123,7 +121,7 @@ function GraphLab() {
                 </div>
                 <ol className="mt-2 space-y-0.5 max-h-[360px] overflow-y-auto">
                   {runs[a].steps.map((s, i) => (
-                    <li key={s.id} className={clsx('mono text-[11px] px-1 rounded truncate', i === step ? 'bg-signal text-ink-0' : i < step ? 'text-fg-2' : 'text-fg-3/60')}>
+                    <li key={s.id} className={clsx('mono text-[11px] px-1 rounded truncate', i === step ? 'bg-primary text-white' : i < step ? 'text-fg' : 'text-fg-3')}>
                       {i + 1}. {s.id}{a === 'dijkstra' ? ` ${s.cost?.toFixed(2)}` : ` d${s.depth}`}
                     </li>
                   ))}
@@ -132,7 +130,7 @@ function GraphLab() {
             ))}
           </div>
           <Panel title={`${focus === 'dijkstra' ? 'Dijkstra' : focus.toUpperCase()} on the network`} pad={false}>
-            <NetworkCanvas topology={topology} overlay={overlay} treeEdges={tree} dimUnmarked interactive={false} compact className="h-[460px] rounded-b-[10px]" />
+            <div className="px-5 pb-5"><NetworkCanvas topology={topology} overlay={overlay} treeEdges={tree} dimUnmarked interactive={false} compact className="h-[460px] rounded-[12px]" /></div>
           </Panel>
         </div>
       )}
@@ -236,14 +234,14 @@ function HashLab() {
             </div>
             <div className="flex gap-2 items-center text-[13px]">
               <Select value={cap} onChange={setCap} className="w-24 h-8">{[4, 8, 11, 16].map((c) => <option key={c}>{c}</option>)}</Select>
-              <label className="flex items-center gap-1.5 text-fg-2"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="accent-[#34d3f5]" />Auto-resize</label>
+              <label className="flex items-center gap-1.5 text-fg-2"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />Auto-resize</label>
               <Button size="sm" tone="ghost" onClick={() => send({ op: 'reset', capacity: +cap, autoResize: auto })}>Reset</Button>
             </div>
           </div>
         </div>
         {err && <div className="mt-3"><ErrorNote>{err}</ErrorNote></div>}
         {last && (
-          <div className="mt-4 text-[13px] text-fg-2 rounded-md bg-ink-1 border border-line-soft p-3">
+          <div className="mt-4 text-[13px] text-fg-2 rounded-[10px] bg-raised border border-hairline p-3">
             <span className="mono text-fg">{last.key}</span> hashes to {last.hash}. Chaining bucket {last.chainBucket}
             {last.chainCollision ? ' (collision: the bucket already had a chain)' : ''}; open-addressing home slot {last.openHome}
             {last.openProbe.length > 1 ? `, probed ${last.openProbe.join(' → ')}` : ''}{last.openCollision ? ' (collision resolved by linear probing)' : ''}.
@@ -399,7 +397,7 @@ function TrieLab() {
           <Button size="sm" tone="ghost" onClick={() => send({ op: 'reset', prefix })}>Reset</Button>
           {err && <ErrorNote>{err}</ErrorNote>}
           {data && (
-            <div className="rounded-md bg-ink-1 border border-line-soft p-3 text-[12.5px] space-y-1.5">
+            <div className="rounded-[10px] bg-raised border border-hairline p-3 text-[12.5px] space-y-1.5">
               <div className="text-fg-2">Prefix “{data.last.prefix}”: {data.last.countWithPrefix} word{data.last.countWithPrefix === 1 ? '' : 's'}, {data.last.nodesVisited} nodes visited.</div>
               {data.last.matchedLength < data.last.prefix.length && <div className="text-warn">No word continues past “{matched}”, so the search stops early.</div>}
               <div className="flex flex-wrap gap-1">{data.last.suggestions.map((s) => <Tag key={s} tone="signal" className="mono">{s}</Tag>)}</div>
@@ -462,7 +460,7 @@ function MatrixLab() {
                   <td className="mono text-[11px] text-fg-2 pr-3 whitespace-nowrap">{r}</td>
                   {data.floyd.probability[i].map((p, j) => (
                     <td key={j} className="p-0.5">
-                      <div className="w-[72px] h-8 rounded grid place-items-center text-[11px]" style={{ background: `rgba(255,91,97,${0.05 + p * 0.7})`, color: p > 0.5 ? '#05080c' : '#e6edf5' }}>
+                      <div className="w-[72px] h-8 rounded grid place-items-center text-[11px]" style={{ background: heatFill(p), color: p > 0.5 ? LIGHT.surface : LIGHT.headline }}>
                         {p === 0 ? '–' : `${(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`}
                       </div>
                     </td>
@@ -529,7 +527,7 @@ function BenchLab() {
                 <ul className="space-y-3">
                   {rows.map((r) => (
                     <li key={r.name}>
-                      <div className="flex justify-between gap-2 text-[13px]"><span className={r.custom ? 'text-fg' : 'text-fg-2'}>{r.name}</span><span>{us(r.micros)}</span></div>
+                      <div className="flex justify-between gap-2 text-[13px]"><span className={r.custom ? 'text-headline font-medium' : 'text-fg-2'}>{r.name}</span><span className="mono">{us(r.micros)}</span></div>
                       <Bar value={r.micros} max={max} tone={r.custom ? 'signal' : 'fg-3'} className="mt-1" />
                       <div className="text-[11.5px] text-fg-3 mt-0.5">{r.ops}{g !== 'Prefix search' && `, ${r.nsPerOp.toFixed(0)} ns per element`}</div>
                     </li>
@@ -554,15 +552,15 @@ function ComplexityLab() {
     <Panel title="Complexity of every structure as implemented" pad={false}>
       <div className="overflow-x-auto">
         <table className="w-full text-[13px] min-w-[760px]">
-          <thead><tr className="text-fg-3 text-xs text-left"><th className="font-normal px-4 pb-2">Structure</th><th className="font-normal pb-2">Operation</th><th className="font-normal pb-2">Time</th><th className="font-normal pb-2">Space</th><th className="font-normal pb-2 pr-4">Used for</th></tr></thead>
+          <thead><tr className="text-fg-3 text-[12px] text-left"><th className="font-medium px-5 pb-2">Structure</th><th className="font-medium pb-2">Operation</th><th className="font-medium pb-2">Time</th><th className="font-medium pb-2">Space</th><th className="font-medium pb-2 pr-5">Used for</th></tr></thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={i} className="border-t hairline">
-                <td className="px-4 py-2">{r.structure}</td>
+                <td className="px-5 py-2.5 text-headline">{r.structure}</td>
                 <td className="py-2 text-fg-2">{r.operation}</td>
-                <td className="py-2 mono text-signal">{r.time}</td>
+                <td className="py-2 mono text-primary">{r.time}</td>
                 <td className="py-2 mono text-fg-2">{r.space}</td>
-                <td className="py-2 pr-4 text-fg-2">{r.usedFor}</td>
+                <td className="py-2 pr-5 text-fg-2">{r.usedFor}</td>
               </tr>
             ))}
           </tbody>

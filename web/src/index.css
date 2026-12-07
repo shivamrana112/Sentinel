@@ -1,33 +1,75 @@
 @import "tailwindcss";
 @import "@fontsource-variable/archivo/wdth.css";
 @import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/newsreader/opsz.css";
 
 /* ------------------------------------------------------------------ tokens
-   Ink: blue-black surfaces stepped by elevation.
-   Signal (cyan): attack paths, focus, primary actions.
-   Ok / Warn / Crit: system state only, never decoration. */
+   Light sage-paper surfaces, deep teal for action, one dark teal "canvas"
+   panel for graphs. SVG drawing code reads the same values from
+   src/lib/palette.ts; keep the two in step.
+
+   Fill colours (teal, amber, info, track, subtle) are for bars, dots, icons
+   and borders. Text that needs a status colour uses the darker text-safe
+   shades (ok, warn, link, track-text), which pass WCAG AA on paper and
+   surface. */
 @theme {
-  --color-ink-0: #05080c;
-  --color-ink-1: #0a0f15;
-  --color-ink-2: #0f151d;
-  --color-ink-3: #151d27;
-  --color-ink-4: #1c2633;
-  --color-line: #233142;
-  --color-line-soft: #18222e;
-  --color-fg: #e6edf5;
-  --color-fg-2: #a7b4c4;
-  --color-fg-3: #6b7a8d;
-  --color-signal: #34d3f5;
-  --color-signal-dim: #1b6f85;
-  --color-link: #6c95ff;
-  --color-ok: #3ddc97;
-  --color-warn: #f2b544;
-  --color-crit: #ff5b61;
-  --color-violet: #a78bfa;
+  /* Surfaces and text */
+  --color-paper: #eef2f0;          /* --bg: app background */
+  --color-surface: #f7f9f8;        /* cards, tables */
+  --color-raised: #ffffff;         /* drawers, popovers, inputs */
+  --color-tint: #e7edea;           /* hover and selected rows */
+  --color-hairline: #d9e1de;       /* borders, dividers */
+  --color-hairline-soft: #e3e9e6;
+  --color-headline: #0e2a2a;       /* --ink: headlines */
+  --color-body: #1f3533;           /* --text */
+  --color-muted: #5e716e;          /* secondary text */
+  --color-subtle: #8a9a97;         /* non-text only: icons, tracks, rules (2.8:1) */
+
+  /* Action and state */
+  --color-primary: #0f4c4a;
+  --color-primary-hover: #0b3b39;
+  --color-teal: #2e9c8f;           /* positive bars, other paths, success fills */
+  --color-danger: #c8373d;         /* attack path on light, Act */
+  --color-amber: #d9902f;          /* warning fills, Attend */
+  --color-jewel: #e8a83a;          /* crown jewels */
+  --color-info: #3b7dd8;           /* info fills, sparingly */
+  --color-track: #5e8c86;          /* Track tier fill */
+
+  /* Dark canvas panel */
+  --color-canvas: #0e302f;
+  --color-canvas-2: #123b39;
+  --color-canvas-text: #e6efed;
+  --color-canvas-muted: #9db5b1;
+  --color-attack: #e5484d;
+  --color-path: #3fa597;
+
+  /* Semantic aliases used throughout the components.
+     ink-* are surfaces by elevation, fg-* text by emphasis. */
+  --color-ink-0: var(--color-raised);
+  --color-ink-1: var(--color-paper);
+  --color-ink-2: var(--color-surface);
+  --color-ink-3: var(--color-tint);
+  --color-ink-4: var(--color-hairline);
+  --color-line: var(--color-hairline);
+  --color-line-soft: var(--color-hairline-soft);
+  --color-fg: var(--color-body);
+  --color-fg-2: #4d605d;           /* secondary body, 6.3:1 on surface */
+  --color-fg-3: var(--color-muted);/* captions and helper text, 4.9:1 on surface */
+  --color-signal: var(--color-primary);
+  --color-signal-dim: var(--color-teal);
+  --color-link: #2d68bd;           /* text-safe info */
+  --color-ok: #23776d;             /* text-safe teal */
+  --color-warn: #94590f;           /* text-safe amber */
+  --color-crit: var(--color-danger);
+  --color-violet: #6e58b8;
+  --color-track-text: #4b7570;
 
   --font-sans: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", monospace;
 
+  --radius-card: 14px;
+  --shadow-pop: 0 12px 32px -12px rgb(14 42 42 / 0.22), 0 2px 6px -2px rgb(14 42 42 / 0.08);
   --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
 }
 
@@ -38,8 +80,8 @@ body,
 }
 
 body {
-  background: var(--color-ink-1);
-  color: var(--color-fg);
+  background: var(--color-paper);
+  color: var(--color-body);
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
@@ -47,51 +89,71 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Expanded width for display type: tactical, engineered, legible at size. */
+/* Editorial serif for headlines, section titles and large figures. */
 .display {
-  font-stretch: 118%;
-  letter-spacing: -0.01em;
-  font-weight: 650;
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--color-headline);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.headline {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
+  font-weight: 500;
+  font-size: clamp(32px, 3.1vw, 44px);
+  line-height: 1.08;
+  letter-spacing: -0.022em;
+  color: var(--color-headline);
+  text-wrap: balance;
+  font-variant-numeric: lining-nums;
 }
 
 .mono {
   font-family: var(--font-mono);
   font-size: 0.92em;
   letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-signal);
+  outline: 2px solid var(--color-teal);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
 ::selection {
-  background: rgb(52 211 245 / 0.3);
+  background: rgb(46 156 143 / 0.25);
 }
 
-/* Thin, quiet scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-ink-4) transparent;
+  scrollbar-color: var(--color-hairline) transparent;
 }
 
 .panel {
-  background: var(--color-ink-2);
-  border: 1px solid var(--color-line-soft);
-  border-radius: 10px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-card);
 }
 
 .hairline {
-  border-color: var(--color-line-soft);
+  border-color: var(--color-hairline);
 }
 
-/* Subtle grid behind the topology canvas */
-.canvas-grid {
-  background-color: var(--color-ink-0);
-  background-image:
-    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.045) 1px, transparent 0);
-  background-size: 22px 22px;
+/* Dark teal panel with a faint contour-line texture: the network graph, the
+   heap tree and the lab visualisations sit on this. */
+.canvas-grid,
+.canvas-panel {
+  background-color: var(--color-canvas);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27 width%3D%27640%27 height%3D%27480%27%3E%3Cg fill%3D%27none%27 stroke%3D%27white%27 stroke-opacity%3D%27.055%27 stroke-width%3D%271%27%3E%3Cpath d%3D%27M176 140L178 143L178 146L178 149L177 152L175 156L173 158L170 161L166 162L162 163L157 162L153 161L150 159L147 157L145 155L142 155L140 154L137 154L134 153L131 152L128 150L126 148L125 145L125 143L124 140L124 137L124 134L124 131L125 128L127 126L130 124L133 122L136 121L139 119L143 118L146 118L150 117L154 118L157 119L160 121L162 124L163 126L164 129L165 131L166 133L168 134L171 135L174 137L176 140ZM204 140L207 146L208 152L207 159L204 165L200 171L195 176L189 181L181 183L173 184L164 183L157 181L150 177L144 174L140 171L135 170L129 169L123 169L116 167L110 164L106 160L103 156L101 150L100 145L100 140L99 135L98 129L99 123L100 117L104 112L109 107L115 103L121 100L128 98L135 96L142 94L150 94L157 95L164 98L169 103L173 108L175 114L176 119L179 123L182 125L187 128L193 131L199 135L204 140ZM233 140L238 149L239 159L236 169L232 178L225 186L217 193L207 199L196 203L184 205L171 204L160 200L150 196L142 191L134 188L126 186L117 185L108 184L98 182L90 177L84 171L80 163L78 155L78 148L77 140L76 132L74 124L74 115L75 106L80 97L87 89L96 83L106 78L116 75L127 72L139 71L150 71L161 73L171 79L178 86L183 94L186 102L189 109L192 114L198 118L206 121L216 126L225 132L233 140ZM264 140L269 153L269 166L265 178L258 190L248 200L237 210L224 217L210 222L194 225L178 224L163 220L150 215L138 210L128 206L117 204L105 203L92 200L80 196L69 189L62 180L59 170L57 160L57 150L56 140L53 130L50 119L49 106L50 94L55 82L64 71L75 62L89 56L104 51L119 48L135 47L150 49L164 53L177 60L186 70L193 81L197 91L200 100L206 106L214 110L226 115L240 121L253 129L264 140ZM295 140L301 156L300 172L294 188L283 202L270 214L256 225L240 234L223 241L204 244L185 244L167 241L150 235L135 230L121 226L107 223L92 221L76 217L62 211L50 201L42 190L39 177L38 164L37 152L35 140L31 127L26 113L23 98L23 81L28 65L39 51L55 40L73 33L92 28L111 25L131 25L150 27L168 34L182 43L194 55L202 68L207 81L212 90L220 97L232 102L248 107L266 115L283 126L295 140ZM327 140L332 159L330 178L320 196L307 212L291 227L274 239L256 250L236 259L214 264L192 265L170 263L150 257L132 252L114 247L97 243L79 239L61 233L44 224L32 213L24 198L21 183L20 168L19 154L15 140L9 125L1 108L-5 89L-6 68L0 48L14 31L33 18L56 9L80 4L104 2L128 4L150 8L170 16L188 27L201 41L210 56L218 69L225 80L236 87L252 93L272 100L294 109L314 123L327 140ZM359 140L363 162L357 184L345 205L328 222L310 238L291 253L271 266L249 277L225 285L199 288L174 286L150 281L128 275L107 268L87 263L66 256L46 249L28 237L15 223L7 206L4 188L3 172L1 156L-5 140L-15 123L-26 102L-34 79L-36 54L-29 30L-12 10L11 -5L39 -14L68 -18L97 -19L124 -16L150 -10L173 -1L193 12L208 28L220 44L229 58L239 69L254 76L273 83L298 91L323 103L345 119L359 140ZM389 140L391 165L383 190L368 212L349 232L328 250L308 267L287 283L263 297L236 307L208 312L178 311L150 306L124 299L100 290L76 282L54 273L32 263L14 249L0 232L-8 213L-11 193L-14 175L-18 158L-27 140L-40 120L-55 96L-66 69L-68 39L-59 12L-39 -11L-10 -27L23 -36L57 -40L90 -38L121 -34L150 -27L176 -16L198 -2L215 14L229 30L241 45L255 56L273 65L296 72L324 82L352 97L375 116L389 140ZM417 140L418 168L407 195L388 219L367 240L346 260L325 280L303 300L278 317L249 331L216 338L183 338L150 332L120 323L92 312L67 301L42 289L20 276L1 259L-13 240L-22 219L-26 198L-30 179L-38 160L-51 140L-68 117L-86 89L-99 58L-101 24L-90 -7L-65 -32L-31 -49L8 -57L47 -59L84 -56L119 -50L150 -42L178 -31L203 -17L223 -1L240 15L255 30L272 42L294 52L321 61L351 73L381 90L405 113L417 140ZM498 330L497 333L496 336L496 339L495 342L494 344L491 347L488 349L484 350L480 350L476 349L473 348L470 346L467 345L465 345L462 345L459 345L456 344L453 343L450 342L447 340L444 339L441 336L439 333L437 330L436 326L437 323L440 320L444 318L448 317L453 316L456 316L459 315L462 314L464 314L467 313L470 312L473 312L476 312L479 313L482 313L485 314L488 316L491 317L494 319L496 321L498 324L498 327L498 330ZM526 330L525 336L524 342L523 348L521 354L518 360L513 365L507 368L499 370L490 369L482 367L476 364L470 361L465 360L460 359L455 359L449 359L442 359L436 357L429 355L423 352L417 347L412 342L407 337L404 330L403 323L406 316L411 311L419 307L428 304L436 303L443 302L449 300L454 298L459 296L464 294L470 292L476 292L482 293L488 295L494 297L500 299L505 302L511 305L517 308L521 313L524 318L526 324L526 330ZM555 330L554 339L553 348L552 357L549 366L544 375L536 382L525 387L512 389L500 387L488 383L478 379L470 375L463 373L456 373L447 374L438 375L428 374L417 372L407 368L398 363L389 357L382 349L376 340L372 330L372 320L376 310L384 302L396 296L408 292L419 289L429 287L437 285L445 281L452 277L461 274L470 272L480 272L489 274L497 277L505 281L513 285L522 289L530 293L538 298L546 305L551 313L554 321L555 330ZM585 330L585 342L584 354L581 367L577 379L569 391L558 400L543 406L526 407L508 404L493 399L480 393L470 388L461 387L451 387L439 389L426 391L412 391L397 388L384 383L372 375L361 366L352 355L345 343L341 330L342 316L348 304L359 293L373 285L388 280L403 276L415 273L426 268L435 263L446 258L457 253L470 251L483 251L495 255L506 260L516 266L526 272L537 277L548 282L559 289L569 297L577 307L582 318L585 330ZM617 330L618 346L616 361L612 377L605 393L594 406L579 417L559 423L538 424L517 420L498 413L483 406L470 401L458 400L446 402L431 406L413 409L395 408L377 405L360 397L346 387L334 375L323 361L316 346L312 330L314 314L321 298L334 285L350 275L368 267L385 262L400 257L413 251L425 244L439 236L454 231L470 229L486 231L501 237L514 244L526 252L538 259L550 266L565 272L580 279L594 289L605 301L613 315L617 330ZM651 330L652 349L649 368L643 387L633 405L619 421L599 433L575 440L549 440L524 434L502 426L485 419L470 415L456 415L440 419L421 424L400 427L377 427L355 422L336 412L320 399L307 384L296 367L289 349L285 330L287 311L295 292L309 277L327 264L347 255L366 247L384 240L399 232L415 223L431 215L450 209L470 208L489 212L507 220L522 230L535 240L548 248L564 255L581 262L601 270L619 281L634 295L645 312L651 330ZM686 330L687 353L683 376L674 398L660 418L642 435L618 448L589 455L560 454L531 448L507 440L487 432L470 429L453 431L434 437L411 443L385 447L358 446L333 439L312 427L295 411L282 392L271 373L264 352L260 330L261 308L269 287L284 268L303 253L325 241L346 231L366 222L385 212L403 201L424 193L447 187L470 188L492 194L512 205L528 217L543 229L558 238L577 245L599 251L623 260L646 272L666 288L679 308L686 330ZM723 330L723 357L716 383L703 407L686 430L663 448L635 462L603 468L569 468L538 462L511 453L489 447L470 445L450 449L428 456L401 464L370 468L340 466L312 456L289 441L272 421L259 400L248 377L240 354L236 330L236 305L243 281L258 260L278 241L301 226L325 214L347 202L369 191L392 180L417 171L443 167L470 169L495 178L516 191L534 206L551 218L568 228L590 234L617 240L646 249L675 262L699 281L715 304L723 330ZM586 60L586 63L586 66L585 68L584 71L582 74L579 75L576 76L572 77L569 77L566 77L563 77L560 77L557 77L554 77L551 77L548 76L545 76L542 74L539 73L535 72L531 69L528 67L526 64L526 60L527 57L530 54L534 51L538 50L542 49L545 48L548 47L550 46L552 45L555 44L557 43L560 42L563 42L566 41L570 41L574 41L578 42L581 43L585 45L587 48L588 51L588 54L587 57L586 60ZM613 60L613 66L613 71L612 77L609 83L605 88L599 91L592 93L584 94L577 93L571 93L565 92L560 93L555 93L549 94L542 94L536 93L530 92L523 90L516 87L509 84L502 79L496 74L492 67L492 60L495 53L501 47L509 43L517 40L525 38L531 37L536 34L540 32L544 29L549 27L554 25L560 23L566 23L573 22L580 22L587 23L595 24L602 27L608 31L612 36L614 42L614 48L614 54L613 60ZM641 60L641 69L641 77L640 86L636 95L629 102L619 107L607 109L596 109L585 108L576 107L568 107L560 107L552 109L543 110L534 111L524 111L513 109L503 106L492 102L482 96L471 89L463 81L459 71L459 60L465 50L474 42L486 35L498 31L508 28L517 25L523 21L529 17L535 12L543 8L551 5L560 3L569 3L579 3L589 4L600 5L611 7L621 11L630 17L636 25L640 34L641 43L641 51L641 60ZM670 60L671 72L671 84L669 96L663 108L653 117L639 123L622 125L606 124L592 122L580 120L570 120L560 122L549 125L537 127L524 129L510 129L496 127L482 123L468 117L454 109L441 99L431 88L427 74L428 60L436 47L449 36L464 28L479 23L492 18L502 14L510 8L517 1L526 -6L536 -12L548 -16L560 -17L573 -17L585 -16L598 -14L612 -12L626 -9L639 -3L651 4L660 14L665 25L668 37L670 48L670 60ZM82 420L80 422L79 424L79 426L78 428L78 431L77 433L75 436L73 437L70 439L67 440L63 440L60 441L56 442L53 442L49 441L45 440L42 438L40 436L38 434L36 431L34 429L33 426L32 423L31 420L32 417L34 414L37 412L41 411L44 410L47 409L49 408L50 407L52 405L54 402L57 400L60 399L64 398L68 397L72 397L76 398L80 399L83 401L86 404L87 407L88 411L86 414L84 417L82 420ZM104 420L101 424L99 428L98 433L98 438L97 443L95 448L91 452L85 455L79 457L73 459L67 460L60 461L53 462L46 462L38 462L31 460L25 457L19 453L15 448L11 443L7 438L4 432L2 426L2 420L5 414L9 409L16 405L23 403L29 401L34 399L38 397L41 393L44 389L48 384L53 379L60 376L68 374L76 373L84 374L92 376L99 379L106 383L111 389L114 395L114 402L112 409L108 415L104 420ZM126 420L122 427L120 433L119 440L119 447L117 455L113 462L106 468L98 472L88 475L79 476L70 478L60 479L50 481L39 483L28 483L16 480L6 476L-3 470L-10 463L-16 455L-21 447L-25 438L-27 429L-26 420L-22 411L-14 404L-4 399L6 395L15 393L22 390L27 386L31 380L35 372L41 364L50 357L60 352L72 349L84 349L96 351L107 355L118 360L127 366L134 374L138 384L139 394L136 404L132 412L126 420ZM150 420L146 429L143 438L142 447L141 457L138 468L131 477L122 484L110 489L97 491L84 493L72 495L60 497L47 500L32 503L17 504L1 502L-13 496L-26 489L-36 479L-44 468L-50 457L-55 445L-56 432L-54 420L-47 409L-36 399L-23 393L-9 388L2 384L10 380L16 374L21 366L26 355L34 344L46 334L60 327L76 324L92 325L108 328L122 334L136 341L148 350L157 361L162 373L163 386L161 398L156 410L150 420Z%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"), radial-gradient(120% 90% at 30% 20%, var(--color-canvas-2) 0%, var(--color-canvas) 70%);
+  background-size: 640px 480px, 100% 100%;
+  color: var(--color-canvas-text);
+}
+.canvas-panel {
+  border-radius: 12px;
 }
 
 @keyframes dash {
@@ -100,27 +162,36 @@ body {
   }
 }
 .path-flow {
-  stroke-dasharray: 8 6;
-  animation: dash 0.9s linear infinite;
+  stroke-dasharray: 10 5;
+  animation: dash 1.4s linear infinite;
 }
 
 @keyframes pulse-ring {
   0% { transform: scale(1); opacity: 0.55; }
-  100% { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(2.2); opacity: 0; }
 }
 .pulse-ring {
   transform-box: fill-box;
   transform-origin: center;
-  animation: pulse-ring 1.8s var(--ease-snappy) infinite;
+  animation: pulse-ring 2.2s var(--ease-snappy) infinite;
+}
+
+@keyframes jewel-glow {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.75; }
+}
+.jewel-glow {
+  animation: jewel-glow 3.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .path-flow, .pulse-ring { animation: none; }
+  .path-flow, .pulse-ring, .jewel-glow { animation: none; }
   * { transition-duration: 0ms !important; }
 }
 
-input[type="range"] {
-  accent-color: var(--color-signal);
+input[type="range"],
+input[type="checkbox"] {
+  accent-color: var(--color-primary);
 }
 
 @media print {

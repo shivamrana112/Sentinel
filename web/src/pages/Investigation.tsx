@@ -3,7 +3,7 @@ import { Map as MapIcon, Play, ShieldAlert } from 'lucide-react';
 import { useSentinel, navigate } from '../store';
 import { call } from '../api';
 import type { AttackPath, DeviceBrief, Investigation } from '../types';
-import { Bar, Button, Empty, Panel, Select, Spinner, Stat, Tag } from '../components/ui';
+import { Bar, Button, Empty, Nowrap, PageHeader, Panel, Select, Spinner, Stat, Tag } from '../components/ui';
 import { PathChain, PathFacts } from '../components/PathView';
 import { HeapTree } from '../components/HeapTree';
 import { FACTOR_LABEL } from '../components/DeviceDrawer';
@@ -48,16 +48,20 @@ export function InvestigationPage() {
 
   if (!topology) return null;
 
+  // Headline from the latest engine investigation only.
+  const im = investigation?.metrics;
+  const from = investigation?.sources.map((x) => x.id).join(', ');
+  const title = investigation && im
+    ? <>{im.reachable} device{im.reachable === 1 ? ' is' : 's are'} potentially reachable from <Nowrap>{from}</Nowrap>.</>
+    : 'Investigation workspace';
+  const metric = investigation && im
+    ? `${im.criticalExposed} crown jewel${im.criticalExposed === 1 ? '' : 's'} exposed, ${im.pathsToCrownJewels} simple paths to them; the most probable route has an estimated ${pct(im.cheapestProbability)} likelihood.`
+    : undefined;
+
   return (
-    <div className="p-5 lg:p-7 space-y-5 max-w-[1500px]">
-      <div className="flex flex-wrap items-end gap-4 justify-between">
-        <div>
-          <h1 className="display text-[28px]">Investigation workspace</h1>
-          <p className="text-fg-2 mt-1 max-w-[70ch]">
-            Choose the devices to treat as compromised, then run the pipeline. Each stage below is a real data-structure operation in the C++ engine, and its counts come from that run.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="px-5 py-8 lg:px-10 lg:py-10 space-y-8 max-w-[1440px]">
+      <PageHeader context={investigation ? 'Investigation workspace' : 'Investigation'} title={title} metric={metric} actions={
+        <>
           <Select value={addSource} onChange={setAddSource} className="w-[220px]">
             <option value="">Add a compromised device</option>
             {topology.devices.filter((d) => d.status === 'normal').map((d) => <option key={d.id} value={d.id}>{d.id}, {d.name}</option>)}
@@ -69,16 +73,18 @@ export function InvestigationPage() {
           <Button tone="primary" disabled={busy || compromised.length === 0} onClick={() => runInvestigation()}>
             <Play className="size-4" />{busy ? 'Running' : 'Run investigation'}
           </Button>
-        </div>
-      </div>
+        </>
+      }>
+        Choose the devices to treat as compromised, then run the pipeline. Each stage below is a real data-structure operation in the C++ engine, and its counts come from that run.
+      </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
         <span className="text-fg-3">Simulated compromise:</span>
         {compromised.length === 0 && <span className="text-fg-2">none</span>}
         {compromised.map((d) => (
-          <span key={d.id} className="inline-flex items-center gap-1.5 rounded-full bg-crit/10 border border-crit/30 text-crit pl-2.5 pr-1 h-7">
+          <span key={d.id} className="inline-flex items-center gap-1.5 rounded-full bg-danger/8 border border-danger/25 text-crit pl-2.5 pr-1 h-7 mono text-[12.5px]">
             <ShieldAlert className="size-3.5" />{d.id}
-            <button aria-label={`Clear compromise of ${d.id}`} className="rounded-full hover:bg-crit/20 px-1.5" onClick={() => run('setCompromised', { id: d.id, value: false }, { mutates: true })}>×</button>
+            <button aria-label={`Clear compromise of ${d.id}`} className="rounded-full hover:bg-danger/15 px-1.5" onClick={() => run('setCompromised', { id: d.id, value: false }, { mutates: true })}>×</button>
           </span>
         ))}
       </div>
@@ -120,12 +126,12 @@ function Pipeline({ inv }: { inv: Investigation }) {
     { t: 'Explanation', d: `${inv.narrative.length} findings written`, s: 'Rule-based, deterministic' },
   ];
   return (
-    <ol className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-px rounded-[10px] overflow-hidden border border-line-soft bg-line-soft">
+    <ol className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-px rounded-[14px] overflow-hidden border border-hairline bg-hairline">
       {stages.map((st, i) => (
-        <li key={st.t} className="bg-ink-2 p-3 min-w-0">
+        <li key={st.t} className="bg-surface p-3.5 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="size-5 rounded-full grid place-items-center text-[10.5px] bg-signal/15 text-signal font-semibold">{i + 1}</span>
-            <span className="text-[13px] font-semibold">{st.t}</span>
+            <span className="size-5 rounded-full grid place-items-center text-[10.5px] mono bg-primary text-white">{i + 1}</span>
+            <span className="text-[13px] font-medium text-headline">{st.t}</span>
           </div>
           <div className="text-[12px] text-fg-2 mt-1.5 leading-snug">{st.d}</div>
           <div className="text-[11px] text-fg-3 mt-0.5 leading-snug truncate" title={st.s}>{st.s}</div>
@@ -146,11 +152,11 @@ function InvestigationResults({ inv }: { inv: Investigation }) {
   const [target, setTarget] = useState(inv.paths[0]?.target ?? '');
 
   return (
-    <div className="space-y-5">
-      <div className="text-[12px] text-fg-3">{inv.disclaimer}</div>
+    <div className="space-y-6">
+      <div className="text-[12.5px] text-fg-3">{inv.disclaimer}</div>
       <Pipeline inv={inv} />
 
-      <div className="panel p-5 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-5">
+      <div className="panel p-6 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-6">
         <Stat label="Potentially reachable devices" value={m.reachable} tone="signal" />
         <Stat label="Crown jewels exposed" value={m.criticalExposed} tone={m.criticalExposed ? 'warn' : 'ok'} />
         <Stat label="Vulnerable reachable systems" value={m.vulnerableReachable} sub="Open CVSS ≥ 7.0" />
@@ -159,7 +165,7 @@ function InvestigationResults({ inv }: { inv: Investigation }) {
         <Stat label="Most probable route" value={pct(m.cheapestProbability)} sub={m.cheapestCost !== null ? `Cost ${m.cheapestCost.toFixed(2)}` : 'Unreachable'} tone="crit" />
       </div>
 
-      <div className="grid xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-5">
+      <div className="grid xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-6">
         <Panel title="Blast radius by BFS hop layer" aside={`${inv.bfs.edgesExamined} edges examined`}>
           <div className="flex gap-3 overflow-x-auto pb-1">
             {inv.blast.layers.map((layer, h) => (
@@ -169,11 +175,11 @@ function InvestigationResults({ inv }: { inv: Investigation }) {
                   {layer.map((d) => (
                     <li key={d.id}>
                       <button onClick={() => { select(d.id); navigate('topology'); }}
-                        className={clsx('w-full text-left rounded px-2 py-1 border text-[12px] hover:border-fg-3',
-                          d.status === 'compromised' ? 'border-crit/40 bg-crit/10' : d.criticality >= 5 ? 'border-warn/40 bg-warn/5' : 'border-line-soft bg-ink-1')}>
+                        className={clsx('w-full text-left rounded-md px-2 py-1 border text-[12px] hover:border-subtle',
+                          d.status === 'compromised' ? 'border-danger/35 bg-danger/8' : d.criticality >= 5 ? 'border-amber/50 bg-amber/10' : 'border-hairline bg-raised')}>
                         <div className="flex justify-between gap-2">
                           <span className="mono truncate">{d.id}</span>
-                          {h > 0 && <span className="text-fg-3">{pct(d.probability)}</span>}
+                          {h > 0 && <span className="text-fg-3 mono">{pct(d.probability)}</span>}
                         </div>
                       </button>
                     </li>
@@ -205,7 +211,7 @@ function InvestigationResults({ inv }: { inv: Investigation }) {
               ['Vulnerable and reachable', inv.classification.vulnerable, 'warn'],
               ['Critical assets exposed', inv.classification.criticalExposed, 'violet'],
             ] as const).map(([label, ids, tone]) => (
-              <details key={label} className="rounded border border-line-soft p-2">
+              <details key={label} className="rounded-[8px] border border-hairline bg-raised p-2.5">
                 <summary className="cursor-pointer text-fg-2"><Tag tone={tone}>{ids.length}</Tag> {label}</summary>
                 <div className="mt-1.5 mono text-[11px] text-fg-3 leading-relaxed">{ids.join(', ') || 'None'}</div>
               </details>
@@ -216,11 +222,11 @@ function InvestigationResults({ inv }: { inv: Investigation }) {
 
       <Panel title="Most probable attack paths to crown jewels" aside="Dijkstra on cost = −ln(p)">
         {inv.paths.length === 0 && <div className="text-fg-2 text-[13px]">No crown-jewel asset is reachable from the compromised set.</div>}
-        <ul className="divide-y divide-line-soft">
+        <ul className="divide-y divide-hairline">
           {inv.paths.map((p) => (
-            <li key={p.target} className="py-3 grid lg:grid-cols-[180px_minmax(0,1fr)_auto] gap-3 items-start">
+            <li key={p.target} className="py-4 grid lg:grid-cols-[180px_minmax(0,1fr)_auto] gap-4 items-start">
               <div>
-                <div className="mono text-[13px]">{p.target}</div>
+                <div className="mono text-[13px] text-headline font-medium">{p.target}</div>
                 <div className="text-[12px] text-fg-3">{p.nodes[p.nodes.length - 1]?.name}</div>
                 <div className="text-[11.5px] text-fg-3 mt-1">{p.alternativePaths}{p.censusTruncated ? '+' : ''} simple paths, BFS minimum {p.bfsHops} hops</div>
               </div>
@@ -241,21 +247,23 @@ function InvestigationResults({ inv }: { inv: Investigation }) {
 
       <QueuePanel inv={inv} />
 
-      <div className="grid lg:grid-cols-2 gap-5">
+      <div className="grid lg:grid-cols-2 gap-6">
         <Panel title="Vulnerability priority queue" aside="Floyd heapify, then extract-min">
-          <table className="w-full text-[13px]">
-            <thead><tr className="text-fg-3 text-xs text-left"><th className="font-normal pb-2">#</th><th className="font-normal pb-2">Vulnerability</th><th className="font-normal pb-2">Device</th><th className="font-normal pb-2 text-right">Priority</th></tr></thead>
+          <div className="overflow-x-auto">
+          <table className="w-full text-[13px] min-w-[440px]">
+            <thead><tr className="text-fg-3 text-[12px] text-left"><th className="font-medium pb-2">#</th><th className="font-medium pb-2">Vulnerability</th><th className="font-medium pb-2">Device</th><th className="font-medium pb-2 text-right">Priority</th></tr></thead>
             <tbody>
               {inv.vulnQueue.map((v, i) => (
-                <tr key={v.record} className="border-t hairline">
-                  <td className="py-1.5 text-fg-3">{i + 1}</td>
-                  <td className="py-1.5"><span className="mono">{v.vuln}</span> <span className="text-fg-3">{v.name}</span>{v.kev && <Tag tone="crit" className="ml-1.5">KEV</Tag>}</td>
-                  <td className="py-1.5 mono text-fg-2">{v.device}</td>
-                  <td className="py-1.5 text-right">{v.priority.toFixed(1)}</td>
+                <tr key={v.record} className="border-t hairline hover:bg-tint/50">
+                  <td className="py-2 text-fg-3 mono">{i + 1}</td>
+                  <td className="py-2"><span className="mono text-headline">{v.vuln}</span>{v.kev && <Tag tone="crit" className="ml-1.5">KEV</Tag>}<div className="text-[12px] text-fg-3">{v.name}</div></td>
+                  <td className="py-2 mono text-fg-2">{v.device}</td>
+                  <td className="py-2 text-right mono">{v.priority.toFixed(1)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
           <p className="text-[11.5px] text-fg-3 mt-3">Priority = 40 × CVSS/10 + 20 × criticality/5 + 20 × reach + 10 × KEV + 10 × exposure.</p>
         </Panel>
         <Panel title="AVL risk index after this investigation" aside={`${inv.avl.rotationCount} rotations`}>
@@ -264,8 +272,8 @@ function InvestigationResults({ inv }: { inv: Investigation }) {
               <li key={t.id} className="grid grid-cols-[18px_1fr_120px_40px] gap-2 items-center text-[13px]">
                 <span className="text-fg-3 text-xs">{i + 1}</span>
                 <span className="min-w-0 truncate"><span className="mono">{t.id}</span> <span className="text-fg-3">{t.name}</span></span>
-                <Bar value={t.score} tone={t.score >= 65 ? 'crit' : t.score >= 40 ? 'warn' : 'ok'} />
-                <span className="text-right">{t.score.toFixed(1)}</span>
+                <Bar value={t.score} tone={t.score >= 65 ? 'crit' : t.score >= 40 ? 'warn' : 'track'} />
+                <span className="text-right mono">{t.score.toFixed(1)}</span>
               </li>
             ))}
           </ol>
@@ -300,7 +308,7 @@ function QueuePanel({ inv }: { inv: Investigation }) {
             <Button size="sm" onClick={() => setI(Math.max(0, i - 1))} disabled={i === 0}>Previous</Button>
             <Button size="sm" onClick={() => setI(Math.min(trace.length - 1, i + 1))} disabled={i >= trace.length - 1}>Next</Button>
             <input type="range" min={0} max={trace.length - 1} value={i} onChange={(e) => setI(+e.target.value)} className="flex-1 min-w-[120px]" aria-label="Heap operation" />
-            <span className="text-fg-2">{i + 1} / {trace.length}</span>
+            <span className="text-fg-2 mono">{i + 1} / {trace.length}</span>
           </div>
           {st && (
             <div className="text-[13px] mb-2">
@@ -317,12 +325,12 @@ function QueuePanel({ inv }: { inv: Investigation }) {
         <div className="min-w-0">
           <ol className="space-y-1">
             {inv.queue.map((q) => (
-              <li key={q.id} className="rounded-md border border-line-soft">
+              <li key={q.id} className="rounded-[10px] border border-hairline bg-raised">
                 <button onClick={() => setOpen(open === q.id ? null : q.id)} className="w-full grid grid-cols-[22px_1fr_auto_auto] gap-2 items-center px-2.5 py-2 text-left">
                   <span className="text-fg-3 text-xs">{q.rank}</span>
                   <span className="min-w-0"><span className="block truncate text-[13px]">{q.name}</span><span className="mono text-[11px] text-fg-3">{q.id}, {q.hops} hop{q.hops === 1 ? '' : 's'}, reach {pct(q.probability)}</span></span>
                   <Tag tone={actionTone(q.risk.action)}>{q.risk.action}</Tag>
-                  <span className="display text-[15px] w-10 text-right">{q.risk.score.toFixed(1)}</span>
+                  <span className="mono text-[13px] font-medium text-headline w-10 text-right">{q.risk.score.toFixed(1)}</span>
                 </button>
                 {open === q.id && (
                   <div className="px-3 pb-3 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-[12px]">
@@ -371,11 +379,11 @@ function ComparePanel({ source, target, setTarget }: { source?: string; target: 
         {data && !data.reachable && <div className="text-fg-2 text-[13px]">{data.message}</div>}
         {data && data.reachable && (
           <>
-            <div className="grid lg:grid-cols-3 gap-4">
+            <div className="grid lg:grid-cols-3 gap-5">
               {data.routes.map((r, i) => (
-                <div key={r.label} className="rounded-lg border border-line-soft bg-ink-1 p-3.5 flex flex-col gap-2.5 min-w-0">
+                <div key={r.label} className="rounded-[12px] border border-hairline bg-raised p-4 flex flex-col gap-3 min-w-0">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold">{r.label}</span>
+                    <span className="display text-[18px]">{r.label}</span>
                     <Tag tone={tones[i]}>{r.algorithm}</Tag>
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-center">
@@ -399,7 +407,7 @@ function ComparePanel({ source, target, setTarget }: { source?: string; target: 
                 <ul className="mt-2 space-y-2">
                   {data.alternatives.map((a, i) => (
                     <li key={i} className="flex flex-wrap items-center gap-3 text-[12px]">
-                      <span className="w-12 text-fg-3">{pct(a.probability)}</span>
+                      <span className="w-12 text-fg-3 mono">{pct(a.probability)}</span>
                       <span className="mono text-fg-2">{a.nodes.map((n) => n.id).join(' → ')}</span>
                     </li>
                   ))}
@@ -436,11 +444,11 @@ export function ReachersPanel({ defaultTarget }: { defaultTarget: string }) {
       {data && (
         <div className="grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-5">
           <div>
-            <h3 className="text-[13px] font-semibold mb-2">Internet-facing entry points</h3>
+            <h3 className="text-[13px] font-medium text-headline mb-2.5">Internet-facing entry points</h3>
             {data.entryPoints.length === 0 && <div className="text-fg-2 text-[13px]">No internet-facing system can reach it.</div>}
             <ul className="space-y-3">
               {data.entryPoints.map((e) => (
-                <li key={e.id} className="rounded-lg border border-line-soft p-3 space-y-2">
+                <li key={e.id} className="rounded-[12px] border border-hairline bg-raised p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span><span className="mono">{e.id}</span> <span className="text-fg-3 text-[12px]">{e.name}</span></span>
                     <span className="flex gap-1.5">
@@ -458,16 +466,16 @@ export function ReachersPanel({ defaultTarget }: { defaultTarget: string }) {
             </ul>
           </div>
           <div>
-            <h3 className="text-[13px] font-semibold mb-2">All devices that can reach it, easiest first</h3>
+            <h3 className="text-[13px] font-medium text-headline mb-2.5">All devices that can reach it, easiest first</h3>
             <div className="flex flex-wrap gap-1.5 mb-3">
               {Object.entries(data.bySegment).map(([s, n]) => <Tag key={s}>{SEGMENT_SHORT[s] ?? s}: {n}</Tag>)}
             </div>
             <ul className="max-h-[360px] overflow-y-auto pr-1 space-y-1">
               {data.reachers.map((r) => (
-                <li key={r.id} className="grid grid-cols-[1fr_60px_52px] gap-2 items-center text-[12.5px] rounded px-2 py-1 bg-ink-1">
+                <li key={r.id} className="grid grid-cols-[1fr_60px_52px] gap-2 items-center text-[12.5px] px-1 py-1.5 border-b hairline last:border-b-0">
                   <span className="mono truncate">{r.id}</span>
                   <Bar value={r.probability * 100} />
-                  <span className="text-right text-fg-2">{pct(r.probability)}</span>
+                  <span className="text-right text-fg-2 mono">{pct(r.probability)}</span>
                 </li>
               ))}
             </ul>

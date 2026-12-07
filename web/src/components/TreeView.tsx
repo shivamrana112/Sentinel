@@ -1,6 +1,7 @@
 // Generic layered tree renderer used by the AVL and Trie labs.
 // x = in-order / leaf-order position, y = depth, so the drawing mirrors the structure exactly.
 import { motion } from 'framer-motion';
+import { CANVAS } from '../lib/palette';
 
 export interface TreeNode {
   id: string;
@@ -38,12 +39,14 @@ function layout(root: TreeNode | null, binary: boolean) {
   return { placed, width: Math.max(1, cursor) };
 }
 
+// Same node language as the network canvas: dark fill, thin light ring,
+// status carried by the ring colour.
 const TONE: Record<string, { fill: string; stroke: string }> = {
-  signal: { fill: 'rgba(52,211,245,0.2)', stroke: '#34d3f5' },
-  warn: { fill: 'rgba(242,181,68,0.15)', stroke: '#f2b544' },
-  crit: { fill: 'rgba(255,91,97,0.18)', stroke: '#ff5b61' },
-  ok: { fill: 'rgba(61,220,151,0.15)', stroke: '#3ddc97' },
-  muted: { fill: '#0f151d', stroke: '#233142' },
+  signal: { fill: CANVAS.rootFill, stroke: CANVAS.pathBright },
+  warn: { fill: CANVAS.jewelFill, stroke: CANVAS.jewel },
+  crit: { fill: CANVAS.attackFill, stroke: CANVAS.attack },
+  ok: { fill: CANVAS.okFill, stroke: CANVAS.pathBright },
+  muted: { fill: CANVAS.node, stroke: CANVAS.nodeRing },
 };
 
 export function TreeView({ root, binary = true, nodeR = 16, height = 340 }: { root: TreeNode | null; binary?: boolean; nodeR?: number; height?: number }) {
@@ -55,20 +58,20 @@ export function TreeView({ root, binary = true, nodeR = 16, height = 340 }: { ro
   const H = (maxDepth + 1) * rowH + 30;
   const X = (p: Placed) => 20 + (p.x + 0.5) * colW;
   const Y = (p: Placed) => 24 + p.depth * rowH;
-  if (!root) return <div className="text-fg-3 text-[13px] py-10 text-center">The tree is empty.</div>;
+  if (!root) return <div className="canvas-panel text-canvas-muted text-[13px] py-10 text-center">The tree is empty.</div>;
   return (
-    <div className="overflow-x-auto">
+    <div className="canvas-panel overflow-x-auto p-3">
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: Math.max(W, 300), maxWidth: '100%', minWidth: Math.min(W, 1100), maxHeight: height }} role="img" aria-label="Tree diagram">
         {placed.map((p) => p.parent && (
-          <motion.line key={`e-${p.node.id}`} initial={false} animate={{ x1: X(p.parent), y1: Y(p.parent), x2: X(p), y2: Y(p) }} stroke="#2a3a4d" strokeWidth={1.3} />
+          <motion.line key={`e-${p.node.id}`} initial={false} animate={{ x1: X(p.parent), y1: Y(p.parent), x2: X(p), y2: Y(p) }} stroke={CANVAS.edge} strokeWidth={1.3} />
         ))}
         {placed.map((p) => {
           const t = TONE[p.node.tone ?? 'muted'];
           return (
             <motion.g key={p.node.id} initial={false} animate={{ x: X(p), y: Y(p) }} transition={{ type: 'spring', stiffness: 220, damping: 24 }}>
               <circle r={nodeR} fill={t.fill} stroke={t.stroke} strokeWidth={1.4} />
-              <text textAnchor="middle" y={4} fontSize={nodeR > 13 ? 11.5 : 10} fontWeight={600} fill="#e6edf5" fontFamily={binary ? undefined : 'JetBrains Mono Variable, monospace'}>{p.node.label}</text>
-              {p.node.sub && <text textAnchor="middle" y={nodeR + 12} fontSize={9.5} fill="#6b7a8d">{p.node.sub}</text>}
+              <text textAnchor="middle" y={4} fontSize={nodeR > 13 ? 11.5 : 10} fontWeight={600} fill={CANVAS.text} fontFamily="JetBrains Mono Variable, monospace">{p.node.label}</text>
+              {p.node.sub && <text textAnchor="middle" y={nodeR + 12} fontSize={9.5} fill={CANVAS.muted} fontFamily="JetBrains Mono Variable, monospace">{p.node.sub}</text>}
             </motion.g>
           );
         })}

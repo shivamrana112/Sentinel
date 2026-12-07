@@ -45,37 +45,37 @@ export function AskPanel({ open, onClose }: { open: boolean; onClose: () => void
           animate={{ x: 0, opacity: 1 }}
           exit={{ x: 40, opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-[420px] bg-ink-2 border-l border-line flex flex-col no-print"
+          className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-[420px] bg-raised border-l border-hairline shadow-[var(--shadow-pop)] flex flex-col no-print"
           aria-label="Ask Sentinel"
         >
-          <header className="flex items-center justify-between px-4 h-14 border-b hairline">
+          <header className="flex items-center justify-between px-5 h-16 border-b hairline">
             <div className="flex items-center gap-2">
-              <MessageSquareText className="size-4 text-signal" />
-              <span className="font-semibold">Ask Sentinel</span>
+              <MessageSquareText className="size-4 text-primary" />
+              <span className="display text-[20px]">Ask Sentinel</span>
             </div>
-            <button onClick={onClose} aria-label="Close" className="text-fg-3 hover:text-fg"><X className="size-4" /></button>
+            <button onClick={onClose} aria-label="Close Ask Sentinel" className="text-fg-3 hover:text-fg"><X className="size-4" /></button>
           </header>
-          <div className="px-4 py-3 text-[12.5px] text-fg-2 border-b hairline">
+          <div className="px-5 py-3 text-[12.5px] text-fg-2 border-b hairline bg-surface">
             Answers come from the engine's own graph analysis, matched by deterministic rules. No language model is involved, so nothing is invented.
           </div>
           <form
-            className="p-4 flex gap-2"
+            className="px-5 py-4 flex gap-2"
             onSubmit={(e) => { e.preventDefault(); ask(q); }}
           >
             <input value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} flex-1`} placeholder="Ask about the network" aria-label="Question" />
             <Button type="submit" tone="primary" disabled={busy}>Ask</Button>
           </form>
-          <div className="px-4 flex flex-wrap gap-1.5">
+          <div className="px-5 flex flex-wrap gap-1.5">
             {SUGGESTIONS.map((s) => (
-              <button key={s} onClick={() => ask(s)} className="text-[11.5px] rounded-full border border-line px-2.5 py-1 text-fg-2 hover:text-fg hover:border-fg-3">
+              <button key={s} onClick={() => ask(s)} className="text-[11.5px] rounded-full border border-hairline bg-surface px-2.5 py-1 text-fg-2 hover:text-primary hover:border-teal/50">
                 {s}
               </button>
             ))}
           </div>
-          {err && <div className="mx-4 mt-3 text-crit text-[13px]">{err}</div>}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {err && <div role="alert" className="mx-5 mt-3 text-crit text-[13px]">{err}</div>}
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
             {log.map((a, i) => (
-              <div key={i} className="rounded-lg border border-line-soft bg-ink-1 p-3">
+              <div key={i} className="rounded-[12px] border border-hairline bg-surface p-3.5">
                 <div className="text-[13px] text-fg font-medium">{a.question}</div>
                 <div className="text-[11px] text-fg-3 mt-0.5">Matched intent: {a.intent}</div>
                 <ul className="mt-2 space-y-1.5">

@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ChevronRight, Search } from 'lucide-react';
 import { useSentinel } from '../store';
 import { useEngine } from '../lib/useEngine';
 import type { VulnRow } from '../types';
-import { Bar, Button, ErrorNote, Panel, Segmented, Spinner, Tag } from '../components/ui';
+import { Bar, Button, ErrorNote, PageHeader, Panel, Segmented, Spinner, Tag } from '../components/ui';
 import { clsx, pct, severityTone } from '../lib/format';
 
 type SortKey = 'priority' | 'cvss' | 'device' | 'criticality' | 'reach';
@@ -17,7 +17,7 @@ const BANDS = [
 const CONTRIB_LABEL: Record<string, string> = { cvss: 'CVSS severity', criticality: 'Asset criticality', reach: 'Reach from compromise', kev: 'Known exploited', exposure: 'Exposure' };
 
 export function VulnerabilitiesPage() {
-  const { run } = useSentinel();
+  const { run, overview } = useSentinel();
   const [band, setBand] = useState<(typeof BANDS)[number]['value']>('all');
   const b = BANDS.find((x) => x.value === band)!;
   const { data, error, loading } = useEngine<{ records: VulnRow[]; indexHeight: number; indexSize: number; rangeVisited: number; weights: Record<string, number> }>(
@@ -51,31 +51,37 @@ export function VulnerabilitiesPage() {
   }, [data, q, kevOnly, reachableOnly, showPatched, sort]);
 
   const th = (key: SortKey, label: string, right = false) => (
-    <th className={clsx('font-normal pb-2 select-none', right && 'text-right')}>
-      <button onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : -1 }))} className={clsx('inline-flex items-center gap-1 hover:text-fg', sort.key === key && 'text-fg')}>
+    <th className={clsx('font-medium py-2.5 select-none', right && 'text-right')}>
+      <button onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : -1 }))} className={clsx('inline-flex items-center gap-1 hover:text-fg', sort.key === key && 'text-primary')}>
         {label}{sort.key === key && (sort.dir === 1 ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
       </button>
     </th>
   );
 
+  // Headline from the engine's vulnerability counts in the overview.
+  const vs = overview?.vulnerabilities;
+  const title = !vs
+    ? 'Vulnerability intelligence'
+    : vs.requiringInvestigation > 0
+      ? `${vs.requiringInvestigation} vulnerabilit${vs.requiringInvestigation === 1 ? 'y needs' : 'ies need'} investigation on reachable systems.`
+      : `${vs.open} open vulnerabilit${vs.open === 1 ? 'y' : 'ies'}, none on a reachable system.`;
+  const metric = vs ? `${vs.open} open in total, ${vs.kev} on CISA KEV, ${vs.patched} patched.` : undefined;
+
   return (
-    <div className="p-5 lg:p-7 space-y-5 max-w-[1500px]">
-      <div>
-        <h1 className="display text-[28px]">Vulnerability intelligence</h1>
-        <p className="text-fg-2 mt-1 max-w-[80ch]">
-          Every open weakness, ranked by a transparent priority that combines severity with where the device sits relative to the simulated compromise. CVE identifiers and CVSS v3.x scores are real (NVD); their presence on these devices is simulated. EPSS values are illustrative.
-        </p>
-      </div>
+    <div className="px-5 py-8 lg:px-10 lg:py-10 space-y-8 max-w-[1440px]">
+      <PageHeader context="Vulnerability intelligence" title={title} metric={metric}>
+        Every open weakness, ranked by a transparent priority that combines severity with where the device sits relative to the simulated compromise. CVE identifiers and CVSS v3.x scores are real (NVD); their presence on these devices is simulated. EPSS values are illustrative.
+      </PageHeader>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2 h-9 rounded-md bg-ink-1 border border-line px-2.5 focus-within:border-signal w-[280px]">
+        <div className="flex items-center gap-2 h-9 rounded-[7px] bg-raised border border-hairline px-2.5 focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/20 w-[280px]">
           <Search className="size-4 text-fg-3" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by CVE, device, product" aria-label="Filter vulnerabilities" className="bg-transparent outline-none text-[13px] flex-1 min-w-0" />
         </div>
         <Segmented value={band} onChange={setBand} options={BANDS.map((x) => ({ value: x.value, label: x.label }))} />
-        <label className="flex items-center gap-1.5 text-[13px] text-fg-2"><input type="checkbox" checked={kevOnly} onChange={(e) => setKevOnly(e.target.checked)} className="accent-[#34d3f5]" />Known exploited only</label>
-        <label className="flex items-center gap-1.5 text-[13px] text-fg-2"><input type="checkbox" checked={reachableOnly} onChange={(e) => setReachableOnly(e.target.checked)} className="accent-[#34d3f5]" />Reachable from compromise</label>
-        <label className="flex items-center gap-1.5 text-[13px] text-fg-2"><input type="checkbox" checked={showPatched} onChange={(e) => setShowPatched(e.target.checked)} className="accent-[#34d3f5]" />Show patched</label>
+        <label className="flex items-center gap-1.5 text-[13px] text-fg-2"><input type="checkbox" checked={kevOnly} onChange={(e) => setKevOnly(e.target.checked)} />Known exploited only</label>
+        <label className="flex items-center gap-1.5 text-[13px] text-fg-2"><input type="checkbox" checked={reachableOnly} onChange={(e) => setReachableOnly(e.target.checked)} />Reachable from compromise</label>
+        <label className="flex items-center gap-1.5 text-[13px] text-fg-2"><input type="checkbox" checked={showPatched} onChange={(e) => setShowPatched(e.target.checked)} />Show patched</label>
       </div>
 
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -88,52 +94,52 @@ export function VulnerabilitiesPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-[13px] min-w-[880px]">
               <thead>
-                <tr className="text-fg-3 text-xs text-left">
+                <tr className="text-fg-3 text-[12px] text-left border-b hairline">
                   <th className="w-8" />
                   {th('cvss', 'CVSS')}
-                  <th className="font-normal pb-2">Vulnerability</th>
+                  <th className="font-medium py-2.5">Vulnerability</th>
                   {th('device', 'Device')}
                   {th('criticality', 'Criticality', true)}
-                  <th className="font-normal pb-2 text-right">Exposure</th>
+                  <th className="font-medium py-2.5 text-right">Exposure</th>
                   {th('reach', 'Reach', true)}
                   {th('priority', 'Priority', true)}
-                  <th className="font-normal pb-2 pr-4 text-right">Action</th>
+                  <th className="font-medium py-2.5 pr-5 text-right">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <Fragment key={r.record}>
-                    <tr className={clsx('border-t hairline hover:bg-ink-3/50', r.patched && 'opacity-55')}>
-                      <td className="pl-3">
-                        <button aria-label="Show score breakdown" onClick={() => setOpen(open === r.record ? null : r.record)} className="text-fg-3 hover:text-fg">
+                    <tr className={clsx('border-t hairline hover:bg-tint/50', r.patched && 'opacity-60')}>
+                      <td className="pl-4">
+                        <button aria-label="Show score breakdown" aria-expanded={open === r.record} onClick={() => setOpen(open === r.record ? null : r.record)} className="text-fg-3 hover:text-fg">
                           <ChevronRight className={clsx('size-4 transition-transform', open === r.record && 'rotate-90')} />
                         </button>
                       </td>
-                      <td className="py-2"><Tag tone={r.patched ? 'ok' : severityTone(r.cvss)}>{r.cvss.toFixed(1)}</Tag></td>
-                      <td className="py-2 pr-3">
-                        <div className="mono text-fg">{r.id}</div>
+                      <td className="py-2.5"><Tag tone={r.patched ? 'ok' : severityTone(r.cvss)} className="mono">{r.cvss.toFixed(1)}</Tag></td>
+                      <td className="py-2.5 pr-3">
+                        <div className="flex items-center gap-1.5"><span className="mono text-headline">{r.id}</span>{r.kev && <Tag tone="crit">KEV</Tag>}</div>
                         <div className="text-[12px] text-fg-3">{r.name}{r.synthetic && ', analyst-rated configuration weakness'}</div>
                       </td>
-                      <td className="py-2"><div className="mono">{r.device.id}</div><div className="text-[12px] text-fg-3">{r.device.name}</div></td>
-                      <td className="py-2 text-right">{r.device.criticality}/5</td>
-                      <td className="py-2 text-right text-fg-2">{r.exposure >= 0.9 ? 'Internet' : r.exposure.toFixed(1)}</td>
-                      <td className={clsx('py-2 text-right', r.reachable ? 'text-signal' : 'text-fg-3')}>{r.reachable ? pct(r.reach) : '–'}</td>
-                      <td className="py-2 text-right">
+                      <td className="py-2.5"><div className="mono">{r.device.id}</div><div className="text-[12px] text-fg-3">{r.device.name}</div></td>
+                      <td className="py-2.5 text-right mono">{r.device.criticality}/5</td>
+                      <td className="py-2.5 text-right mono text-fg-2">{r.exposure >= 0.9 ? 'Internet' : r.exposure.toFixed(1)}</td>
+                      <td className={clsx('py-2.5 text-right mono', r.reachable ? 'text-crit' : 'text-fg-3')}>{r.reachable ? pct(r.reach) : '–'}</td>
+                      <td className="py-2.5 text-right">
                         <div className="flex items-center justify-end gap-2">
-                          <Bar value={r.priority} tone={r.priority >= 70 ? 'crit' : r.priority >= 50 ? 'warn' : 'ok'} className="w-14" />
-                          <span className="w-9">{r.patched ? '–' : r.priority.toFixed(1)}</span>
+                          <Bar value={r.priority} tone={r.priority >= 70 ? 'crit' : r.priority >= 50 ? 'warn' : 'track'} className="w-14" />
+                          <span className="w-9 mono">{r.patched ? '–' : r.priority.toFixed(1)}</span>
                         </div>
                       </td>
-                      <td className="py-2 pr-4 text-right">
+                      <td className="py-2.5 pr-5 text-right">
                         {r.patched ? <span className="text-ok text-[12px]">Patched</span> : (
                           <Button size="sm" onClick={() => run('intervene', { type: 'patch', vuln: r.id, device: r.device.id }, { mutates: true, success: `${r.id} patched on ${r.device.id}. Paths recalculated.` })}>Patch</Button>
                         )}
                       </td>
                     </tr>
                     {open === r.record && (
-                      <tr className="bg-ink-1">
+                      <tr className="bg-paper/70">
                         <td />
-                        <td colSpan={8} className="py-3 pr-4">
+                        <td colSpan={8} className="py-4 pr-5">
                           <div className="grid md:grid-cols-[1fr_1fr] gap-5">
                             <div className="space-y-1.5 text-[12.5px]">
                               <p className="text-fg-2">{r.summary}</p>
